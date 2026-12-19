@@ -590,6 +590,621 @@
     "voice": "es-ES-ElviraNeural"
   },
   {
+    "text": "el queso",
+    "file": "7ca684b5d4.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Me gusta el queso manchego.",
+    "file": "92350d8783.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "el cine",
+    "file": "d61c27c887.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Vamos al cine el viernes.",
+    "file": "c266de3bf2.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "la guitarra",
+    "file": "414c0c07b3.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Toca la guitarra muy bien.",
+    "file": "7c712b0a5c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "la gente",
+    "file": "62cca4eb89.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "La gente aquí es muy amable.",
+    "file": "46c2c3011b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "chica / chico",
+    "file": "7694ca01b4.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Es una chica muy simpática.",
+    "file": "189da7787f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "la arroba",
+    "file": "675c6a587c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Mi correo lleva una arroba.",
+    "file": "dcb640cf4f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "el punto",
+    "file": "ecc84b507a.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Gmail punto com.",
+    "file": "63e43bdf5d.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "el guion / guion bajo",
+    "file": "6c1f23b8d5.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Mei guion bajo Madrid.",
+    "file": "a96ef7492c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "mayúscula / minúscula",
+    "file": "2a59de26af.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "La primera letra es en mayúscula.",
+    "file": "ad1846ba62.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "—¿Cómo se escribe tu nombre? —Eme, e, i.",
+    "file": "c4b0c697fb.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Mi correo es mei punto lin arroba gmail punto com.",
+    "file": "06d22a22dc.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cómo te llamas? ¿Me lo puedes deletrear, por favor?",
+    "file": "4a9d68459f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Sí, Mei: eme, e, i. Y el apellido Lin: ele, i, ene.",
+    "file": "6d543f5f0a.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perfecto. ¿Y tu correo electrónico?",
+    "file": "174667156e.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Es mei punto lin arroba gmail punto com.",
+    "file": "cc036f4357.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Todo en minúscula y sin guion?",
+    "file": "bdbca788fd.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Sí, todo junto en minúscula. Muchas gracias.",
+    "file": "182c0b74ff.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "queso",
+    "file": "8e5fc65edb.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "gente",
+    "file": "b52e0a7a80.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "mei punto lin arroba gmail punto com",
+    "file": "1186c6227d.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "arroba",
+    "file": "f28efa1ed6.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "punto",
+    "file": "f4c4ee6ea2.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "guion bajo",
+    "file": "cbb0ce17d4.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "mayúscula",
+    "file": "8ad9c9e5c5.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "guitarra",
+    "file": "4436a76d1c.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "no entiendo",
+    "file": "f7aad0bb48.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perdón, no entiendo.",
+    "file": "7253ba4522.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "más despacio",
+    "file": "1ae51300af.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Más despacio, por favor.",
+    "file": "02b4fd4d60.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿qué significa...?",
+    "file": "11b3516bf9.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Qué significa \"empujar\"?",
+    "file": "17317da961.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "un momento",
+    "file": "60b25c9ecb.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Un momento, por favor.",
+    "file": "1b79c61074.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "la entrada / salida",
+    "file": "1acfa82d8b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "La salida está a la derecha.",
+    "file": "2b2dd4034e.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "empujar / tirar",
+    "file": "a99cd1d2c2.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Aquí pone \"tirar\", no \"empujar\".",
+    "file": "b0974b4027.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "los aseos / servicios",
+    "file": "b0df1d3940.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Los aseos están al fondo.",
+    "file": "f49323555c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "la caja",
+    "file": "bc86c68c25.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Se paga en la caja.",
+    "file": "379b236d3a.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perdón, ¿puedes repetir, por favor?",
+    "file": "1417867585.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "No hablo mucho español, estoy aprendiendo.",
+    "file": "f39addd46c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perdón, ¿dónde están los aseos?",
+    "file": "3c1015643f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Al fondo a la izquierda, pasando la caja.",
+    "file": "13db4446df.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perdón, no entiendo bien. ¿Más despacio, por favor?",
+    "file": "2807ff89d9.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Claro: todo recto, pasas la caja y a la izquierda.",
+    "file": "fbf6bc47b6.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¡Ah, vale! Muchas gracias.",
+    "file": "2d039d72dc.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "tirar",
+    "file": "165a6b9500.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Sitienescualquierdudameavisasypasasporcajaalterminar.",
+    "file": "969ccbfedb.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Entrada",
+    "file": "73f83108cf.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Salida",
+    "file": "13058e583d.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Aseos",
+    "file": "14a5d5430b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Caja",
+    "file": "29ce230999.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Qué significa esta palabra?",
+    "file": "9c83b06a1c.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Perdón, no hablo mucho español. ¿Más despacio, por favor?",
+    "file": "41be1d3288.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "yo",
+    "file": "c41975d1da.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Yo soy de China.",
+    "file": "27116ee03c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "tú",
+    "file": "044e993fbe.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Y tú cómo te llamas?",
+    "file": "72f62376bd.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "él / ella",
+    "file": "890a852c4f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Él es español y ella es china.",
+    "file": "5f9d1aa674.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "usted",
+    "file": "5155ddcd5c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cómo está usted?",
+    "file": "0ae760af1b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "nosotros / nosotras",
+    "file": "710569a440.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Nosotras somos amigas.",
+    "file": "995d5d2fbc.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "vosotros / vosotras",
+    "file": "edee1e94f6.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Vosotros vivís en Madrid?",
+    "file": "3392b94f94.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "ellos / ellas",
+    "file": "4ebd154e42.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Ellos hablan español.",
+    "file": "3ecfe6dc6b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "ustedes",
+    "file": "698376272d.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Qué desean ustedes?",
+    "file": "2f12d0f67f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Soy de China. (= Yo soy de China.)",
+    "file": "136be08e48.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Usted es el profesor?",
+    "file": "d41ae7ca68.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Buenos días, señora. ¿Usted va al primero?",
+    "file": "dd8c357925.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Sí, hija, muchas gracias. ¡Qué amable eres!",
+    "file": "f011741f4b.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "De nada, que tenga buen día.",
+    "file": "266aba9b6e.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¡Hola! ¿Vosotros sois los vecinos nuevos?",
+    "file": "6bb31e1096.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Sí, nosotros somos del cuarto. ¡Encantada!",
+    "file": "1fa7ab5967.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "nosotras",
+    "file": "0ab78cc637.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "vosotros",
+    "file": "c71339ead3.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "ellas",
+    "file": "c237efc968.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cómo está usted hoy?",
+    "file": "1fc52bf15a.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Nosotros somos amigos y vosotros sois muy amables.",
+    "file": "7ae33be28c.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿qué?",
+    "file": "740d35bea3.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Qué es esto?",
+    "file": "7b75a1d623.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿quién?",
+    "file": "345d7159ce.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Quién es esa chica?",
+    "file": "7e7e635f56.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿dónde?",
+    "file": "dd5d49c1ce.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Dónde está el metro?",
+    "file": "c2271bee67.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿cuándo?",
+    "file": "dbb024ed49.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cuándo es tu cumpleaños?",
+    "file": "39993f7439.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿cómo?",
+    "file": "b4f801fc44.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cómo estás hoy?",
+    "file": "f7fc5ae7a4.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿cuánto?",
+    "file": "48f54f5ed4.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cuánto cuesta esto?",
+    "file": "63c6875403.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿por qué? / porque",
+    "file": "a4a481d115.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "—¿Por qué estudias? —Porque me gusta.",
+    "file": "f2937926a6.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿verdad?",
+    "file": "c40288d098.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Hablas chino, ¿verdad?",
+    "file": "ab2a44a848.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Tienes hambre. / ¿Tienes hambre?",
+    "file": "a07558e24e.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "—¿Por qué vives aquí? —Porque es muy tranquilo.",
+    "file": "9c46e83463.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¡Hola! ¿Cómo te llamas?",
+    "file": "90be0daba9.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Me llamo Mei. ¿Y tú? ¿De dónde eres?",
+    "file": "314b724bb3.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Soy de Valencia. ¿Por qué aprendes español?",
+    "file": "bf1f85dd38.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "Porque mi marido es español y me encanta viajar.",
+    "file": "bb345fc044.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¡Qué bien! ¿Cuándo empieza la clase?",
+    "file": "cd970af827.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "A las diez. Es ahora, ¿verdad?",
+    "file": "e9909bbb9d.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Hablas español?",
+    "file": "12fab587e2.mp3",
+    "voice": "es-ES-AlvaroNeural"
+  },
+  {
+    "text": "¿Qué?",
+    "file": "051c7ddce8.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Quién?",
+    "file": "38140043a2.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cuándo?",
+    "file": "8b662bfb5e.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Cuánto?",
+    "file": "c3fdd7931d.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Dónde está el metro? ¿Cuánto cuesta? ¡Gracias!",
+    "file": "114464fd37.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
     "text": "llamarse",
     "file": "01e70bf7cb.mp3",
     "voice": "es-ES-ElviraNeural"
@@ -5900,11 +6515,6 @@
     "voice": "es-ES-ElviraNeural"
   },
   {
-    "text": "queso",
-    "file": "8e5fc65edb.mp3",
-    "voice": "es-ES-ElviraNeural"
-  },
-  {
     "text": "caro",
     "file": "732849d5bc.mp3",
     "voice": "es-ES-ElviraNeural"
@@ -5927,11 +6537,6 @@
   {
     "text": "taxi",
     "file": "4d82205a20.mp3",
-    "voice": "es-ES-ElviraNeural"
-  },
-  {
-    "text": "yo",
-    "file": "c41975d1da.mp3",
     "voice": "es-ES-ElviraNeural"
   },
   {
@@ -6087,11 +6692,6 @@
   {
     "text": "oso",
     "file": "4dceb5c036.mp3",
-    "voice": "es-ES-ElviraNeural"
-  },
-  {
-    "text": "gente",
-    "file": "b52e0a7a80.mp3",
     "voice": "es-ES-ElviraNeural"
   },
   {
@@ -7157,11 +7757,6 @@
   {
     "text": "Huevos fritos con patatas.",
     "file": "e6224518ea.mp3",
-    "voice": "es-ES-ElviraNeural"
-  },
-  {
-    "text": "el queso",
-    "file": "7ca684b5d4.mp3",
     "voice": "es-ES-ElviraNeural"
   },
   {
@@ -10972,6 +11567,41 @@
   {
     "text": "Me da igual, ¡tú eliges! Por cierto...",
     "file": "f4c650e490.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Perdón, no entiendo. ¿Más despacio, por favor?",
+    "file": "a13aa17211.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Arroba / punto / guion bajo.",
+    "file": "3155cefa45.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "No hablo mucho español todavía.",
+    "file": "f66a3cb55f.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Nosotros / Vosotros (y en femenino -as).",
+    "file": "e914875ddb.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Usted va al primero?",
+    "file": "d8bc0c88d6.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "¿Por qué? — Porque...",
+    "file": "6cd31f6338.mp3",
+    "voice": "es-ES-ElviraNeural"
+  },
+  {
+    "text": "Hablas español, ¿verdad?",
+    "file": "e7b186f626.mp3",
     "voice": "es-ES-ElviraNeural"
   },
   {

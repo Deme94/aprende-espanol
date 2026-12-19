@@ -47,7 +47,7 @@ export function HomePage() {
               ¡Bienvenida! 从零基础到流畅说西语 <span className="text-[#D94E3B]">A0 → B1</span>
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-[#5B6470] sm:text-base">
-              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)：<strong>42 节系统课 · 21 个单元 · 850+ 词汇 · 21 次伴侣互动验收 · 4 套 DELE 模拟考</strong>，配备真人级西班牙原生神经网络配音（Elvira &amp; Álvaro）。
+              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)：<strong>46 节系统课 · 23 个单元 · 880+ 词汇 · 23 次伴侣互动验收 · 4 套 DELE 模拟考</strong>，配备真人级西班牙原生神经网络配音（Elvira &amp; Álvaro）。
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link

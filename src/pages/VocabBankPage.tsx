@@ -67,7 +67,7 @@ export function VocabBankPage() {
           主题词汇百科 · 16 大生活场景
         </h1>
         <p className="text-sm text-[#5B6470]">
-          配合 42 节主课程里的词汇，总计覆盖 <strong className="text-[#1E242B]">850+ 个</strong> 西班牙本土真实高频词与表达，支持搜索、原声朗读和一键加入 SRS 闪卡复习。
+          配合 46 节主课程里的词汇，总计覆盖 <strong className="text-[#1E242B]">880+ 个</strong> 西班牙本土真实高频词与表达，支持搜索、原声朗读和一键加入 SRS 闪卡复习。
         </p>
       </div>
 

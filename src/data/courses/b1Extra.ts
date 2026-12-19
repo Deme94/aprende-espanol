@@ -748,7 +748,7 @@ export const b1ExtraUnits: Unit[] = [
             targetEs: 'Lo que más me gusta es que ahora entiendo casi todo en español.',
             targetZh: '我最开心的是现在我几乎能听懂所有西班牙语了！',
             phoneticTipZh: '注意 sobre todo、en resumen 和 lo que 都能让你的长句特别自然。',
-            explanationZh: '¡ENHORABUENA! 你完成了整整 42 节系统课程（A0 → B1），去挑战 B1 最终认证考试吧！',
+            explanationZh: '¡ENHORABUENA! 你完成了整整 46 节系统课程（A0 → B1），去挑战 B1 最终认证考试吧！',
           },
         ],
       },

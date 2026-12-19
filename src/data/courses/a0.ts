@@ -1,16 +1,17 @@
 import type { Course } from '../../types/curriculum';
+import { a0ExtraUnits } from './a0Extra';
 
 export const courseA0: Course = {
   id: 'course-a0',
   level: 'A0',
   titleEs: 'Primeros Pasos y Fonética',
   titleZh: '零基础入门与语音',
-  subtitleZh: '纯正发音、西语重音、问候礼仪与数字',
+  subtitleZh: '纯正发音、拼写规则、街头标识、问候数字、人称代词与疑问语调',
   descriptionEs: 'Domina los sonidos del español de España, las diferencias clave con el chino y tus primeras frases reales.',
   descriptionZh: '攻克西班牙语核心发音难点（大舌颤音、咬舌音、清浊辅音与重音），掌握在西班牙生活的第一批实用表达。',
   accentColor: '#D94E3B',
   badgeBg: '#FCECE9',
-  hoursEstimate: 8,
+  hoursEstimate: 14,
   units: [
     {
       id: 'a0-u1',
@@ -545,5 +546,6 @@ export const courseA0: Course = {
         },
       ],
     },
+    ...a0ExtraUnits,
   ],
 };

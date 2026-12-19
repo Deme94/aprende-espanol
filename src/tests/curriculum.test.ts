@@ -9,11 +9,11 @@ import { AUDIO_MANIFEST } from '../data/audioManifest';
 import { normalizeAudioKey } from '../utils/speech';
 
 describe('ELE Curriculum integrity', () => {
-  it('covers A0, A1, A2, B1 with 42 complete lessons across 21 units', () => {
+  it('covers A0, A1, A2, B1 with 46 complete lessons across 23 units', () => {
     expect(COURSES.map((c) => c.level)).toEqual(['A0', 'A1', 'A2', 'B1']);
     const totalUnits = COURSES.reduce((acc, c) => acc + c.units.length, 0);
-    expect(totalUnits).toBe(21);
-    expect(ALL_LESSONS).toHaveLength(42);
+    expect(totalUnits).toBe(23);
+    expect(ALL_LESSONS).toHaveLength(46);
   });
 
   it('has unique IDs for all lessons, vocab, grammar, and exercises', () => {
@@ -93,9 +93,9 @@ describe('ELE Curriculum integrity', () => {
     }
   });
 
-  it('has a complete tutor session for all 21 units', () => {
+  it('has a complete tutor session for all 23 units', () => {
     const unitIds = COURSES.flatMap((c) => c.units.map((u) => u.id));
-    expect(TUTOR_SESSIONS).toHaveLength(21);
+    expect(TUTOR_SESSIONS).toHaveLength(23);
     for (const unitId of unitIds) {
       const session = TUTOR_SESSIONS.find((s) => s.unitId === unitId);
       expect(session, `missing tutor session for ${unitId}`).toBeDefined();
