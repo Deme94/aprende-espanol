@@ -1,0 +1,307 @@
+import type {
+  CefrLevel,
+  MistakeEntry,
+  ProgressState,
+  UserSettings,
+  VocabItem,
+} from '../types/curriculum';
+import { createSrsCard, reviewSrsCard, type SrsQuality } from '../utils/srs';
+
+export const STORAGE_KEY = 'holachino_progress_v1';
+
+export function getTodayKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getYesterdayKey(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() - 1);
+  return getTodayKey(dt);
+}
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  uiMode: 'bilingual',
+  speechRate: 1.0,
+  preferredVoiceURI: '',
+  dailyGoalXp: 60,
+};
+
+export function createInitialProgress(): ProgressState {
+  return {
+    version: 1,
+    completedLessons: {},
+    xp: 0,
+    dailyXpByDate: {},
+    streak: {
+      current: 0,
+      longest: 0,
+      lastActiveDate: null,
+    },
+    srsCards: {},
+    mistakes: {},
+    starredVocabIds: [],
+    settings: { ...DEFAULT_SETTINGS },
+  };
+}
+
+export function loadProgress(): ProgressState {
+  if (typeof window === 'undefined') return createInitialProgress();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialProgress();
+    const parsed = validateProgress(JSON.parse(raw));
+    return parsed ?? createInitialProgress();
+  } catch {
+    return createInitialProgress();
+  }
+}
+
+export function saveProgress(state: ProgressState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors gracefully
+  }
+}
+
+export function validateProgress(raw: unknown): ProgressState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.version !== 1) return null;
+  if (typeof obj.xp !== 'number' || Number.isNaN(obj.xp)) return null;
+  if (!obj.completedLessons || typeof obj.completedLessons !== 'object') return null;
+  if (!obj.dailyXpByDate || typeof obj.dailyXpByDate !== 'object') return null;
+  if (!obj.streak || typeof obj.streak !== 'object') return null;
+  if (!obj.srsCards || typeof obj.srsCards !== 'object') return null;
+  if (!obj.mistakes || typeof obj.mistakes !== 'object') return null;
+  if (!obj.settings || typeof obj.settings !== 'object') return null;
+
+  const settingsObj = obj.settings as Partial<UserSettings>;
+  const settings: UserSettings = {
+    uiMode:
+      settingsObj.uiMode === 'es' || settingsObj.uiMode === 'zh' || settingsObj.uiMode === 'bilingual'
+        ? settingsObj.uiMode
+        : DEFAULT_SETTINGS.uiMode,
+    speechRate: settingsObj.speechRate === 0.7 ? 0.7 : 1.0,
+    preferredVoiceURI:
+      typeof settingsObj.preferredVoiceURI === 'string' ? settingsObj.preferredVoiceURI : '',
+    dailyGoalXp:
+      typeof settingsObj.dailyGoalXp === 'number' && settingsObj.dailyGoalXp > 0
+        ? settingsObj.dailyGoalXp
+        : DEFAULT_SETTINGS.dailyGoalXp,
+  };
+
+  return {
+    version: 1,
+    completedLessons: obj.completedLessons as ProgressState['completedLessons'],
+    xp: Math.max(0, Math.round(obj.xp)),
+    dailyXpByDate: obj.dailyXpByDate as ProgressState['dailyXpByDate'],
+    streak: obj.streak as ProgressState['streak'],
+    srsCards: obj.srsCards as ProgressState['srsCards'],
+    mistakes: obj.mistakes as ProgressState['mistakes'],
+    starredVocabIds: Array.isArray(obj.starredVocabIds)
+      ? obj.starredVocabIds.filter((x): x is string => typeof x === 'string')
+      : [],
+    settings,
+  };
+}
+
+export function addXp(state: ProgressState, amount: number, today = getTodayKey()): ProgressState {
+  if (amount <= 0) return state;
+  const yesterday = getYesterdayKey(today);
+  let { current, longest, lastActiveDate } = state.streak;
+
+  if (lastActiveDate === today) {
+    // unchanged
+  } else if (lastActiveDate === yesterday) {
+    current += 1;
+    lastActiveDate = today;
+  } else {
+    current = 1;
+    lastActiveDate = today;
+  }
+
+  longest = Math.max(longest, current);
+
+  return {
+    ...state,
+    xp: state.xp + amount,
+    dailyXpByDate: {
+      ...state.dailyXpByDate,
+      [today]: (state.dailyXpByDate[today] ?? 0) + amount,
+    },
+    streak: { current, longest, lastActiveDate },
+  };
+}
+
+export function recordLessonCompletion(
+  state: ProgressState,
+  lessonId: string,
+  score: number,
+  xpReward: number,
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const prev = state.completedLessons[lessonId];
+  const updated = addXp(state, xpReward, today);
+  return {
+    ...updated,
+    completedLessons: {
+      ...updated.completedLessons,
+      [lessonId]: {
+        lessonId,
+        completedAt: now,
+        bestScore: prev ? Math.max(prev.bestScore, score) : score,
+        attempts: prev ? prev.attempts + 1 : 1,
+      },
+    },
+  };
+}
+
+export function upsertSrsCardsFromLesson(
+  state: ProgressState,
+  vocab: VocabItem[],
+  lessonId: string,
+  level: CefrLevel,
+  now = Date.now()
+): ProgressState {
+  const nextCards = { ...state.srsCards };
+  let changed = false;
+  for (const item of vocab) {
+    if (!nextCards[item.id]) {
+      nextCards[item.id] = createSrsCard(
+        item,
+        lessonId,
+        level,
+        now,
+        state.starredVocabIds.includes(item.id)
+      );
+      changed = true;
+    }
+  }
+  return changed ? { ...state, srsCards: nextCards } : state;
+}
+
+export function applySrsReview(
+  state: ProgressState,
+  cardId: string,
+  quality: SrsQuality,
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const card = state.srsCards[cardId];
+  if (!card) return state;
+  const updatedCard = reviewSrsCard(card, quality, now);
+  const xpGain = quality >= 3 ? 5 : 2;
+  const withXp = addXp(state, xpGain, today);
+  return {
+    ...withXp,
+    srsCards: {
+      ...withXp.srsCards,
+      [cardId]: updatedCard,
+    },
+  };
+}
+
+export function toggleStarVocab(
+  state: ProgressState,
+  vocab: VocabItem,
+  lessonId: string,
+  level: CefrLevel,
+  now = Date.now()
+): ProgressState {
+  const exists = state.starredVocabIds.includes(vocab.id);
+  const nextStarred = exists
+    ? state.starredVocabIds.filter((id) => id !== vocab.id)
+    : [...state.starredVocabIds, vocab.id];
+  const nextCards = { ...state.srsCards };
+  if (nextCards[vocab.id]) {
+    nextCards[vocab.id] = {
+      ...nextCards[vocab.id],
+      starred: !exists,
+      dueAt: !exists ? now : nextCards[vocab.id].dueAt,
+    };
+  } else if (!exists) {
+    nextCards[vocab.id] = createSrsCard(vocab, lessonId, level, now, true);
+  }
+  return {
+    ...state,
+    starredVocabIds: nextStarred,
+    srsCards: nextCards,
+  };
+}
+
+export function recordMistake(
+  state: ProgressState,
+  entry: Omit<MistakeEntry, 'id' | 'count' | 'lastSeenAt'>,
+  now = Date.now()
+): ProgressState {
+  const id = `${entry.lessonId}::${entry.exerciseId}`;
+  const prev = state.mistakes[id];
+  return {
+    ...state,
+    mistakes: {
+      ...state.mistakes,
+      [id]: {
+        ...entry,
+        id,
+        count: prev ? prev.count + 1 : 1,
+        lastSeenAt: now,
+      },
+    },
+  };
+}
+
+export function resolveMistake(state: ProgressState, mistakeId: string): ProgressState {
+  if (!state.mistakes[mistakeId]) return state;
+  const next = { ...state.mistakes };
+  delete next[mistakeId];
+  return { ...state, mistakes: next };
+}
+
+export function updateSettings(
+  state: ProgressState,
+  patch: Partial<UserSettings>
+): ProgressState {
+  return {
+    ...state,
+    settings: {
+      ...state.settings,
+      ...patch,
+    },
+  };
+}
+
+export function exportProgressJson(state: ProgressState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importProgressJson(jsonText: string): {
+  state: ProgressState | null;
+  error: string | null;
+} {
+  try {
+    const parsed = JSON.parse(jsonText);
+    const validated = validateProgress(parsed);
+    if (!validated) {
+      return { state: null, error: 'El archivo no tiene el formato válido de HolaChino.' };
+    }
+    return { state: validated, error: null };
+  } catch {
+    return { state: null, error: 'JSON inválido. Comprueba el archivo exportado.' };
+  }
+}
+
+export function getDisplayStreak(state: ProgressState, today = getTodayKey()): number {
+  const last = state.streak.lastActiveDate;
+  if (!last) return 0;
+  if (last === today || last === getYesterdayKey(today)) {
+    return state.streak.current;
+  }
+  return 0;
+}

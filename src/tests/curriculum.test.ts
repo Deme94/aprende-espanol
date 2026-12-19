@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { ALL_LESSONS, COURSES } from '../data/curriculum';
+import { SPANISH_ALPHABET, MINIMAL_PAIR_SETS } from '../data/phonetics';
+import { VERB_BANK, TENSES } from '../data/conjugations';
+
+describe('ELE Curriculum integrity', () => {
+  it('covers A0, A1, A2, B1 with 24 complete lessons across 12 units', () => {
+    expect(COURSES.map((c) => c.level)).toEqual(['A0', 'A1', 'A2', 'B1']);
+    const totalUnits = COURSES.reduce((acc, c) => acc + c.units.length, 0);
+    expect(totalUnits).toBe(12);
+    expect(ALL_LESSONS).toHaveLength(24);
+  });
+
+  it('has unique IDs for all lessons, vocab, grammar, and exercises', () => {
+    const lessonIds = new Set<string>();
+    const vocabIds = new Set<string>();
+    const grammarIds = new Set<string>();
+    const exerciseIds = new Set<string>();
+
+    for (const lesson of ALL_LESSONS) {
+      expect(lessonIds.has(lesson.id), `duplicate lesson ${lesson.id}`).toBe(false);
+      lessonIds.add(lesson.id);
+
+      expect(lesson.vocab.length).toBeGreaterThanOrEqual(8);
+      expect(lesson.grammar.length).toBeGreaterThanOrEqual(1);
+      expect(lesson.dialogue.lines.length).toBeGreaterThanOrEqual(5);
+      expect(lesson.exercises.length).toBeGreaterThanOrEqual(6);
+
+      for (const v of lesson.vocab) {
+        expect(vocabIds.has(v.id), `duplicate vocab ${v.id}`).toBe(false);
+        vocabIds.add(v.id);
+      }
+
+      for (const g of lesson.grammar) {
+        expect(grammarIds.has(g.id), `duplicate grammar ${g.id}`).toBe(false);
+        grammarIds.add(g.id);
+        expect(g.contrastiveNoteZh.length).toBeGreaterThan(10);
+      }
+
+      for (const ex of lesson.exercises) {
+        expect(exerciseIds.has(ex.id), `duplicate exercise ${ex.id}`).toBe(false);
+        exerciseIds.add(ex.id);
+
+        if (
+          ex.type === 'multiple-choice' ||
+          ex.type === 'listening-choice' ||
+          ex.type === 'dialogue-complete'
+        ) {
+          expect(ex.options.length).toBeGreaterThanOrEqual(2);
+          expect(ex.correctIndex).toBeGreaterThanOrEqual(0);
+          expect(ex.correctIndex).toBeLessThan(ex.options.length);
+        }
+
+        if (ex.type === 'fill-blank' || ex.type === 'dictation') {
+          expect(ex.acceptedAnswers.length).toBeGreaterThanOrEqual(1);
+        }
+
+        if (ex.type === 'word-order') {
+          expect(ex.words.length).toBeGreaterThanOrEqual(2);
+        }
+
+        if (ex.type === 'matching') {
+          expect(ex.pairs.length).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+  });
+
+  it('has complete phonetics and conjugation banks', () => {
+    expect(SPANISH_ALPHABET.length).toBeGreaterThanOrEqual(27);
+    expect(MINIMAL_PAIR_SETS).toHaveLength(8);
+    expect(TENSES).toHaveLength(7);
+    expect(VERB_BANK.length).toBeGreaterThanOrEqual(12);
+    for (const verb of VERB_BANK) {
+      for (const forms of Object.values(verb.forms)) {
+        expect(forms).toHaveLength(6);
+      }
+    }
+  });
+});

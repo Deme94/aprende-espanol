@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  --bg-ivory: #faf8f4;
+  --surface-card: #ffffff;
+  --surface-warm: #f3eee5;
+  --terracotta: #d94e3b;
+  --terracotta-dark: #b83b2a;
+  --terracotta-soft: #fcece9;
+  --sage: #2e7d5b;
+  --sage-soft: #e7f4ee;
+  --saffron: #e09f3e;
+  --saffron-soft: #fdf5e6;
+  --ink: #1e242b;
+  --ink-muted: #5b6470;
+  --border-warm: #e8e1d5;
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-ivory);
+    color: var(--ink);
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(217, 78, 59, 0.45);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(217, 78, 59, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(217, 78, 59, 0);
+  }
+}
+
+@keyframes fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 1.6s ease-out infinite;
+}
+
+.animate-fade-in {
+  animation: fade-slide-in 0.25s ease-out both;
+}
+
+.flashcard-perspective {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

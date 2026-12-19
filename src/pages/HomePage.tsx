@@ -1,0 +1,274 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Layers,
+  Sparkles,
+  Flame,
+  AlertTriangle,
+  AudioWaveform,
+  BookOpen,
+} from 'lucide-react';
+import { ALL_LESSONS, COURSES } from '../data/curriculum';
+import { useProgress } from '../context/ProgressContext';
+
+export function HomePage() {
+  const { state, todayXp, displayStreak, dueCardsCount } = useProgress();
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(COURSES[0].id);
+
+  const nextLesson = useMemo(() => {
+    return ALL_LESSONS.find((l) => !state.completedLessons[l.id]) ?? ALL_LESSONS[0];
+  }, [state.completedLessons]);
+
+  const totalLessons = ALL_LESSONS.length;
+  const completedCount = Object.keys(state.completedLessons).length;
+  const overallPct = Math.round((completedCount / totalLessons) * 100);
+  const dailyPct = Math.min(100, Math.round((todayXp / state.settings.dailyGoalXp) * 100));
+  const mistakesCount = Object.keys(state.mistakes).length;
+
+  const activeCourse = COURSES.find((c) => c.id === selectedCourseId) ?? COURSES[0];
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      {/* Hero section */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#E8E1D5] bg-gradient-to-br from-[#FFFFFF] via-[#FFF9F2] to-[#FCECE9]/70 p-6 sm:p-8 shadow-xs">
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
+          <div className="space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCECE9] px-3 py-1 text-xs font-bold text-[#B83B2A]">
+              <Sparkles size={13} />
+              <span>ELE 西班牙语系统课程 · 专为中文母语者设计</span>
+            </span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#1E242B] sm:text-4xl leading-tight">
+              ¡Bienvenida! 从零基础到流畅说西语 <span className="text-[#D94E3B]">A0 → B1</span>
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-[#5B6470] sm:text-base">
+              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)，每课配有中西语法对比、原声慢速朗读、真实情景对话、8种互动练习、口语跟读与 SRS 智能复习。
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                to={`/lesson/${nextLesson.id}`}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#D94E3B] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#B83B2A] active:scale-95"
+              >
+                <span>{completedCount === 0 ? '开始第一课' : '继续学习'}: {nextLesson.titleZh}</span>
+                <ArrowRight size={17} />
+              </Link>
+              <Link
+                to="/phonetics"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[#E8E1D5] bg-white px-5 text-sm font-semibold text-[#1E242B] transition hover:border-[#D94E3B]/50 hover:bg-[#FCECE9]/30"
+              >
+                <AudioWaveform size={16} className="text-[#D94E3B]" />
+                <span>发音实验室</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid gap-3 rounded-2xl border border-[#E8E1D5] bg-white/90 p-5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#5B6470]">今日目标 · Meta diaria</span>
+              <span className="text-xs font-extrabold text-[#2E7D5B]">
+                {todayXp} / {state.settings.dailyGoalXp} XP
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F3EEE5]">
+              <div
+                className="h-full rounded-full bg-[#2E7D5B] transition-all duration-500"
+                style={{ width: `${dailyPct}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2">
+              <div className="rounded-xl bg-[#FDF5E6] p-3 text-center">
+                <Flame size={17} className="mx-auto text-[#E09F3E]" />
+                <div className="mt-1 text-lg font-extrabold text-[#1E242B]">{displayStreak}</div>
+                <div className="text-[11px] font-medium text-[#7D5310]">连续天数</div>
+              </div>
+              <div className="rounded-xl bg-[#E7F4EE] p-3 text-center">
+                <BookOpen size={17} className="mx-auto text-[#2E7D5B]" />
+                <div className="mt-1 text-lg font-extrabold text-[#1E242B]">
+                  {completedCount}/{totalLessons}
+                </div>
+                <div className="text-[11px] font-medium text-[#2E7D5B]">已完成 ({overallPct}%)</div>
+              </div>
+              <Link
+                to="/review"
+                className="rounded-xl bg-[#FCECE9] p-3 text-center transition hover:ring-2 hover:ring-[#D94E3B]/30"
+              >
+                <Layers size={17} className="mx-auto text-[#D94E3B]" />
+                <div className="mt-1 text-lg font-extrabold text-[#1E242B]">{dueCardsCount}</div>
+                <div className="text-[11px] font-medium text-[#B83B2A]">待复习词卡</div>
+              </Link>
+            </div>
+
+            {mistakesCount > 0 && (
+              <Link
+                to="/progress"
+                className="mt-1 flex items-center justify-between rounded-xl border border-[#F2E0BC] bg-[#FDF5E6] px-3.5 py-2 text-xs font-semibold text-[#7D5310] hover:bg-[#F9ECCE]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <AlertTriangle size={14} />
+                  <span>你有 {mistakesCount} 道错题可以巩固</span>
+                </span>
+                <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Course Selector Cards */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-extrabold text-[#1E242B]">
+              学习路线图 · <span className="text-[#5B6470] font-bold text-base">Plan de cursos</span>
+            </h2>
+            <p className="text-xs text-[#5B6470]">所有课程均可自由切换预览，推荐按 A0 → A1 → A2 → B1 顺序学习。</p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {COURSES.map((course) => {
+            const lessons = course.units.flatMap((u) => u.lessons);
+            const done = lessons.filter((l) => Boolean(state.completedLessons[l.id])).length;
+            const pct = Math.round((done / lessons.length) * 100);
+            const isSelected = course.id === activeCourse.id;
+            return (
+              <button
+                key={course.id}
+                type="button"
+                onClick={() => setSelectedCourseId(course.id)}
+                className={`flex flex-col items-start rounded-2xl border p-4 text-left transition cursor-pointer ${
+                  isSelected
+                    ? 'border-[#1E242B] bg-white shadow-md ring-1 ring-[#1E242B]/10'
+                    : 'border-[#E8E1D5] bg-white/80 hover:border-[#D94E3B]/40 hover:bg-white'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-xs font-extrabold"
+                    style={{ backgroundColor: course.badgeBg, color: course.accentColor }}
+                  >
+                    {course.level}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#5B6470]">
+                    {done}/{lessons.length} 课
+                  </span>
+                </div>
+                <h3 className="mt-3 text-base font-bold text-[#1E242B]">{course.titleZh}</h3>
+                <p className="text-xs font-medium text-[#5B6470]">{course.titleEs}</p>
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#F3EEE5]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%`, backgroundColor: course.accentColor }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Active Course Units & Lessons */}
+      <section className="space-y-5">
+        <div
+          className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs"
+          style={{ borderTopWidth: 4, borderTopColor: activeCourse.accentColor }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F3EEE5] pb-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className="rounded-full px-3 py-0.5 text-xs font-extrabold"
+                  style={{
+                    backgroundColor: activeCourse.badgeBg,
+                    color: activeCourse.accentColor,
+                  }}
+                >
+                  Nivel {activeCourse.level}
+                </span>
+                <span className="text-xs font-medium text-[#5B6470]">
+                  约 {activeCourse.hoursEstimate} 小时学习量
+                </span>
+              </div>
+              <h2 className="text-xl font-extrabold text-[#1E242B]">
+                {activeCourse.titleZh} · {activeCourse.titleEs}
+              </h2>
+              <p className="text-sm text-[#5B6470]">{activeCourse.descriptionZh}</p>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-6">
+            {activeCourse.units.map((unit) => (
+              <div key={unit.id} className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#5B6470]">
+                    Unidad {unit.order} · {unit.titleZh} ({unit.titleEs})
+                  </h3>
+                  <p className="text-xs text-[#737C88]">{unit.descriptionZh}</p>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  {unit.lessons.map((lesson) => {
+                    const prog = state.completedLessons[lesson.id];
+                    const isNext = lesson.id === nextLesson.id && !prog;
+                    return (
+                      <Link
+                        key={lesson.id}
+                        to={`/lesson/${lesson.id}`}
+                        className={`group flex items-start justify-between gap-4 rounded-2xl border p-4 transition ${
+                          prog
+                            ? 'border-[#C6E4D4] bg-[#F5FBF8] hover:border-[#2E7D5B]'
+                            : isNext
+                              ? 'border-[#D94E3B] bg-[#FFF8F6] shadow-xs hover:shadow-md'
+                              : 'border-[#E8E1D5] bg-[#FAF8F4] hover:border-[#D94E3B]/50 hover:bg-white'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-extrabold text-[#5B6470]">
+                              {unit.order}.{lesson.order}
+                            </span>
+                            {isNext && (
+                              <span className="rounded-full bg-[#D94E3B] px-2 py-0.5 text-[10px] font-bold text-white">
+                                推荐下一课
+                              </span>
+                            )}
+                            {prog && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-2 py-0.5 text-[10px] font-bold text-[#2E7D5B]">
+                                <CheckCircle2 size={11} />
+                                <span>最高 {prog.bestScore}%</span>
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-base font-bold text-[#1E242B] group-hover:text-[#B83B2A]">
+                            {lesson.titleZh}
+                          </h4>
+                          <p className="text-xs font-medium text-[#5B6470]">{lesson.titleEs}</p>
+                          <p className="text-xs leading-relaxed text-[#6E7782] line-clamp-2">
+                            {lesson.summaryZh}
+                          </p>
+                          <div className="flex items-center gap-3 pt-1 text-[11px] font-medium text-[#737C88]">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock size={12} /> {lesson.estimatedMinutes} 分钟
+                            </span>
+                            <span>{lesson.vocab.length} 个词</span>
+                            <span>{lesson.exercises.length} 道练习</span>
+                          </div>
+                        </div>
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#5B6470] border border-[#E8E1D5] transition group-hover:border-[#D94E3B] group-hover:bg-[#D94E3B] group-hover:text-white">
+                          <ArrowRight size={16} />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
