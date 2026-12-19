@@ -1,7 +1,9 @@
 import type {
   CefrLevel,
+  ExamSectionScores,
   MistakeEntry,
   ProgressState,
+  TutorSessionRecord,
   UserSettings,
   VocabItem,
 } from '../types/curriculum';
@@ -44,6 +46,8 @@ export function createInitialProgress(): ProgressState {
     srsCards: {},
     mistakes: {},
     starredVocabIds: [],
+    examResults: {},
+    tutorSessions: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -107,6 +111,14 @@ export function validateProgress(raw: unknown): ProgressState | null {
     starredVocabIds: Array.isArray(obj.starredVocabIds)
       ? obj.starredVocabIds.filter((x): x is string => typeof x === 'string')
       : [],
+    examResults:
+      obj.examResults && typeof obj.examResults === 'object'
+        ? (obj.examResults as ProgressState['examResults'])
+        : {},
+    tutorSessions:
+      obj.tutorSessions && typeof obj.tutorSessions === 'object'
+        ? (obj.tutorSessions as ProgressState['tutorSessions'])
+        : {},
     settings,
   };
 }
@@ -262,6 +274,68 @@ export function resolveMistake(state: ProgressState, mistakeId: string): Progres
   const next = { ...state.mistakes };
   delete next[mistakeId];
   return { ...state, mistakes: next };
+}
+
+export function recordExamResult(
+  state: ProgressState,
+  level: CefrLevel,
+  result: {
+    score: number;
+    passed: boolean;
+    sectionScores: ExamSectionScores;
+  },
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const prev = state.examResults[level];
+  const xpReward = result.passed ? 100 : 35;
+  const withXp = addXp(state, xpReward, today);
+  return {
+    ...withXp,
+    examResults: {
+      ...withXp.examResults,
+      [level]: {
+        level,
+        bestScore: prev ? Math.max(prev.bestScore, result.score) : result.score,
+        lastScore: result.score,
+        passed: Boolean(prev?.passed || result.passed),
+        attempts: prev ? prev.attempts + 1 : 1,
+        lastAttemptAt: now,
+        sectionScores: result.sectionScores,
+      },
+    },
+  };
+}
+
+export function saveTutorSession(
+  state: ProgressState,
+  record: {
+    unitId: string;
+    checkedCriteria: Record<string, boolean>;
+    teacherNote: string;
+    validated: boolean;
+  },
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const prev = state.tutorSessions[record.unitId];
+  const isNewValidation = record.validated && !prev?.validated;
+  const withXp = record.validated ? addXp(state, isNewValidation ? 50 : 15, today) : state;
+  const nextEntry: TutorSessionRecord = {
+    unitId: record.unitId,
+    checkedCriteria: record.checkedCriteria,
+    teacherNote: record.teacherNote,
+    validated: Boolean(prev?.validated || record.validated),
+    sessionsCount: (prev?.sessionsCount ?? 0) + (record.validated ? 1 : 0),
+    lastPracticedAt: now,
+  };
+  return {
+    ...withXp,
+    tutorSessions: {
+      ...withXp.tutorSessions,
+      [record.unitId]: nextEntry,
+    },
+  };
 }
 
 export function updateSettings(

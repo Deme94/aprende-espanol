@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   Globe2,
   Sparkles,
+  Users,
+  ArrowRight,
 } from 'lucide-react';
 import { getCourseForLesson, getLessonById, getNextLesson } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -462,17 +464,31 @@ export function LessonPage() {
       )}
 
       {tab === 'exercises' && (
-        <ExerciseRunner
-          lessonId={lesson.id}
-          level={lesson.level}
-          exercises={lesson.exercises}
-          onComplete={(score) => {
-            completeLesson(lesson.id, score, lesson.vocab, lesson.level);
-          }}
-          onNextLesson={
-            nextLesson ? () => navigate(`/lesson/${nextLesson.id}`) : undefined
-          }
-        />
+        <div className="space-y-4">
+          <ExerciseRunner
+            lessonId={lesson.id}
+            level={lesson.level}
+            exercises={lesson.exercises}
+            onComplete={(score) => {
+              completeLesson(lesson.id, score, lesson.vocab, lesson.level);
+            }}
+            onNextLesson={
+              nextLesson ? () => navigate(`/lesson/${nextLesson.id}`) : undefined
+            }
+          />
+          <Link
+            to={`/tutor/${lesson.unitId}`}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-3.5 text-xs font-bold text-[#7D5310] transition hover:border-[#C9821E]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Users size={16} />
+              <span>独自学完本主题后，去和西班牙语老公/老师做 10 分钟口语强化验收！</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              去互动练习 <ArrowRight size={14} />
+            </span>
+          </Link>
+        </div>
       )}
 
       {tab === 'speaking' && (
@@ -489,6 +505,16 @@ export function LessonPage() {
               phoneticTipZh={item.tip}
             />
           ))}
+          <Link
+            to={`/tutor/${lesson.unitId}`}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C6E4D4] bg-[#E7F4EE] px-5 py-4 text-sm font-bold text-[#1E4D38] transition hover:border-[#2E7D5B]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Users size={18} />
+              <span>¿Terminaste este tema sola? Practícalo 10 min con tu profesor español</span>
+            </span>
+            <ArrowRight size={17} />
+          </Link>
         </div>
       )}
     </div>

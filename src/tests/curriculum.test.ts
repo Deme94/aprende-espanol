@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { SPANISH_ALPHABET, MINIMAL_PAIR_SETS } from '../data/phonetics';
 import { VERB_BANK, TENSES } from '../data/conjugations';
+import { TUTOR_SESSIONS } from '../data/tutorSessions';
+import { LEVEL_EXAMS } from '../data/exams';
 
 describe('ELE Curriculum integrity', () => {
   it('covers A0, A1, A2, B1 with 24 complete lessons across 12 units', () => {
@@ -74,6 +76,48 @@ describe('ELE Curriculum integrity', () => {
     for (const verb of VERB_BANK) {
       for (const forms of Object.values(verb.forms)) {
         expect(forms).toHaveLength(6);
+      }
+    }
+  });
+
+  it('has a complete tutor session for every unit', () => {
+    const unitIds = COURSES.flatMap((c) => c.units.map((u) => u.id));
+    expect(TUTOR_SESSIONS).toHaveLength(12);
+    for (const unitId of unitIds) {
+      const session = TUTOR_SESSIONS.find((s) => s.unitId === unitId);
+      expect(session, `missing tutor session for ${unitId}`).toBeDefined();
+      expect(session!.warmUpQuestions.length).toBeGreaterThanOrEqual(4);
+      expect(session!.watchOutForChineseLearners.length).toBeGreaterThanOrEqual(3);
+      expect(session!.roleplay.teacherPrompts.length).toBeGreaterThanOrEqual(3);
+      expect(session!.rubricCriteria).toHaveLength(3);
+    }
+  });
+
+  it('has valid DELE-style level exams for A0, A1, A2, and B1', () => {
+    expect(LEVEL_EXAMS.map((e) => e.level)).toEqual(['A0', 'A1', 'A2', 'B1']);
+    for (const exam of LEVEL_EXAMS) {
+      expect(exam.passScore).toBe(75);
+      expect(exam.reading.length).toBeGreaterThanOrEqual(2);
+      expect(exam.listening.length).toBeGreaterThanOrEqual(3);
+      expect(exam.useOfLanguage.length).toBeGreaterThanOrEqual(5);
+      expect(exam.writing.minWords).toBeGreaterThan(0);
+      expect(exam.oralPromptsForTeacher.length).toBeGreaterThanOrEqual(3);
+
+      for (const r of exam.reading) {
+        expect(r.correctIndex).toBeGreaterThanOrEqual(0);
+        expect(r.correctIndex).toBeLessThan(r.options.length);
+      }
+      for (const l of exam.listening) {
+        expect(l.correctIndex).toBeGreaterThanOrEqual(0);
+        expect(l.correctIndex).toBeLessThan(l.options.length);
+      }
+      for (const g of exam.useOfLanguage) {
+        if (g.type === 'multiple-choice') {
+          expect(g.correctIndex).toBeGreaterThanOrEqual(0);
+          expect(g.correctIndex).toBeLessThan(g.options.length);
+        } else {
+          expect(g.acceptedAnswers.length).toBeGreaterThanOrEqual(1);
+        }
       }
     }
   });

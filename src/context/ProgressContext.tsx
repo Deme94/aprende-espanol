@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   CefrLevel,
+  ExamSectionScores,
   MistakeEntry,
   ProgressState,
   UserSettings,
@@ -15,10 +16,12 @@ import {
   getTodayKey,
   importProgressJson,
   loadProgress,
+  recordExamResult,
   recordLessonCompletion,
   recordMistake,
   resolveMistake,
   saveProgress,
+  saveTutorSession,
   toggleStarVocab,
   updateSettings,
   upsertSrsCardsFromLesson,
@@ -37,6 +40,16 @@ interface ProgressContextValue {
   toggleStar: (vocab: VocabItem, lessonId: string, level: CefrLevel) => void;
   addMistake: (entry: Omit<MistakeEntry, 'id' | 'count' | 'lastSeenAt'>) => void;
   clearMistake: (mistakeId: string) => void;
+  submitExamResult: (
+    level: CefrLevel,
+    result: { score: number; passed: boolean; sectionScores: ExamSectionScores }
+  ) => number;
+  saveTutorValidation: (record: {
+    unitId: string;
+    checkedCriteria: Record<string, boolean>;
+    teacherNote: string;
+    validated: boolean;
+  }) => void;
   patchSettings: (patch: Partial<UserSettings>) => void;
   getExportJson: () => string;
   importJson: (text: string) => { ok: boolean; error: string | null };
@@ -88,6 +101,30 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => resolveMistake(prev, mistakeId));
   }, []);
 
+  const submitExamResult = useCallback(
+    (
+      level: CefrLevel,
+      result: { score: number; passed: boolean; sectionScores: ExamSectionScores }
+    ) => {
+      const xpReward = result.passed ? 100 : 35;
+      setState((prev) => recordExamResult(prev, level, result));
+      return xpReward;
+    },
+    []
+  );
+
+  const saveTutorValidation = useCallback(
+    (record: {
+      unitId: string;
+      checkedCriteria: Record<string, boolean>;
+      teacherNote: string;
+      validated: boolean;
+    }) => {
+      setState((prev) => saveTutorSession(prev, record));
+    },
+    []
+  );
+
   const patchSettings = useCallback((patch: Partial<UserSettings>) => {
     setState((prev) => updateSettings(prev, patch));
   }, []);
@@ -127,6 +164,8 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       toggleStar,
       addMistake,
       clearMistake,
+      submitExamResult,
+      saveTutorValidation,
       patchSettings,
       getExportJson,
       importJson,
@@ -144,6 +183,8 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       toggleStar,
       addMistake,
       clearMistake,
+      submitExamResult,
+      saveTutorValidation,
       patchSettings,
       getExportJson,
       importJson,

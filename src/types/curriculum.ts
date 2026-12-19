@@ -227,6 +227,95 @@ export interface MistakeEntry {
   lastSeenAt: number;
 }
 
+export interface TutorRubricCriterion {
+  id: string;
+  labelEs: string;
+  labelZh: string;
+}
+
+export interface TutorSession {
+  unitId: string;
+  level: CefrLevel;
+  titleEs: string;
+  titleZh: string;
+  estimatedMinutes: number;
+  studentBriefZh: string;
+  studentBriefEs: string;
+  usefulPhrases: { es: string; zh: string }[];
+  warmUpQuestions: { qEs: string; expectedHintEs: string; focusZh: string }[];
+  roleplay: {
+    scenarioEs: string;
+    scenarioZh: string;
+    studentRoleEs: string;
+    studentRoleZh: string;
+    teacherRoleEs: string;
+    teacherPrompts: string[];
+  };
+  watchOutForChineseLearners: string[];
+  realLifeChallengeEs: string;
+  realLifeChallengeZh: string;
+  rubricCriteria: TutorRubricCriterion[];
+}
+
+export interface ExamReadingQuestion {
+  id: string;
+  titleEs: string;
+  textEs: string;
+  questionEs: string;
+  questionZh: string;
+  options: string[];
+  correctIndex: number;
+  explanationZh: string;
+}
+
+export interface ExamWritingTask {
+  promptEs: string;
+  promptZh: string;
+  minWords: number;
+  sampleAnswerEs: string;
+  checklistZh: string[];
+}
+
+export interface LevelExam {
+  level: CefrLevel;
+  titleEs: string;
+  titleZh: string;
+  descriptionZh: string;
+  passScore: number;
+  durationMinutes: number;
+  reading: ExamReadingQuestion[];
+  listening: ListeningChoiceExercise[];
+  useOfLanguage: (MultipleChoiceExercise | FillBlankExercise)[];
+  writing: ExamWritingTask;
+  oralPromptsForTeacher: string[];
+}
+
+export interface ExamSectionScores {
+  reading: number;
+  listening: number;
+  useOfLanguage: number;
+  writingWords: number;
+}
+
+export interface ExamAttemptRecord {
+  level: CefrLevel;
+  bestScore: number;
+  lastScore: number;
+  passed: boolean;
+  attempts: number;
+  lastAttemptAt: number;
+  sectionScores: ExamSectionScores;
+}
+
+export interface TutorSessionRecord {
+  unitId: string;
+  checkedCriteria: Record<string, boolean>;
+  teacherNote: string;
+  validated: boolean;
+  sessionsCount: number;
+  lastPracticedAt: number;
+}
+
 export interface UserSettings {
   uiMode: UiMode;
   speechRate: 0.7 | 1.0;
@@ -247,5 +336,7 @@ export interface ProgressState {
   srsCards: Record<string, SrsCard>;
   mistakes: Record<string, MistakeEntry>;
   starredVocabIds: string[];
+  examResults: Partial<Record<CefrLevel, ExamAttemptRecord>>;
+  tutorSessions: Record<string, TutorSessionRecord>;
   settings: UserSettings;
 }

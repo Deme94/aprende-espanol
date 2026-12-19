@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BarChart3,
   Download,
@@ -9,6 +10,9 @@ import {
   Flame,
   Sparkles,
   AlertTriangle,
+  Award,
+  Users,
+  ArrowRight,
 } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import { COURSES } from '../data/curriculum';
@@ -165,6 +169,101 @@ export function ProgressPage() {
                     className="h-full rounded-full transition-all"
                     style={{ width: `${pct}%`, backgroundColor: c.accentColor }}
                   />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Real Level Accreditation Map */}
+      <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-[#1E242B]">
+              <Award size={18} className="text-[#C9821E]" />
+              <span>真实等级认证地图 · Acreditación Real (A0 → B1)</span>
+            </h2>
+            <p className="text-xs text-[#5B6470]">
+              集齐“全部自学课 + 全部外教口语验收 + 通过等级模拟考试 (≥75%)”，即可真正点亮该等级认证徽章。
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {COURSES.map((c) => {
+            const lessons = c.units.flatMap((u) => u.lessons);
+            const doneLessons = lessons.filter((l) => Boolean(state.completedLessons[l.id])).length;
+            const doneTutors = c.units.filter((u) => state.tutorSessions[u.id]?.validated).length;
+            const exam = state.examResults[c.level];
+            const accredited =
+              doneLessons === lessons.length &&
+              doneTutors === c.units.length &&
+              Boolean(exam?.passed);
+            return (
+              <div
+                key={c.id}
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  accredited
+                    ? 'border-[#2E7D5B] bg-[#F5FBF8]'
+                    : 'border-[#E8E1D5] bg-[#FAF8F4]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-xs font-extrabold"
+                      style={{ backgroundColor: c.badgeBg, color: c.accentColor }}
+                    >
+                      {c.level}
+                    </span>
+                    <span className="text-sm font-extrabold text-[#1E242B]">{c.titleZh}</span>
+                  </div>
+                  {accredited && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#2E7D5B] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      <Award size={11} /> 已认证
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-xl bg-white p-2 border border-[#E8E1D5]">
+                    <div className="text-[10px] text-[#737C88]">自学课</div>
+                    <div className="font-extrabold text-[#1E242B]">
+                      {doneLessons}/{lessons.length}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-[#E8E1D5]">
+                    <div className="text-[10px] text-[#737C88]">口语验收</div>
+                    <div className="font-extrabold text-[#1E242B]">
+                      {doneTutors}/{c.units.length}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-[#E8E1D5]">
+                    <div className="text-[10px] text-[#737C88]">等级考试</div>
+                    <div
+                      className={`font-extrabold ${
+                        exam?.passed ? 'text-[#2E7D5B]' : 'text-[#1E242B]'
+                      }`}
+                    >
+                      {exam ? `${exam.bestScore}%${exam.passed ? ' ✓' : ''}` : '未考'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={`/exam/${c.level}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#1E242B] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#D94E3B]"
+                  >
+                    <Award size={12} />
+                    <span>{exam?.passed ? '重考检测' : '去考试'}</span>
+                  </Link>
+                  <Link
+                    to={`/tutor/${c.units[0].id}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E8E1D5] bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#1E242B] hover:border-[#D94E3B]"
+                  >
+                    <Users size={12} />
+                    <span>互动强化</span>
+                    <ArrowRight size={11} />
+                  </Link>
                 </div>
               </div>
             );

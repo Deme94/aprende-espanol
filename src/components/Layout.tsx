@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Layers, AudioWaveform, Table2, BarChart3, Flame, Sparkles, Snail } from 'lucide-react';
+import { BookOpen, Layers, AudioWaveform, Table2, BarChart3, Flame, Sparkles, Snail, Users } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import type { UiMode } from '../types/curriculum';
 
@@ -15,6 +15,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { to: '/', labelEs: 'Cursos', labelZh: '课程', icon: BookOpen, badge: 0 },
+    { to: '/tutor', labelEs: 'Con Profe', labelZh: '互动', icon: Users, badge: 0 },
     { to: '/review', labelEs: 'Repaso', labelZh: '复习', icon: Layers, badge: dueCardsCount },
     { to: '/phonetics', labelEs: 'Fonética', labelZh: '发音', icon: AudioWaveform, badge: 0 },
     { to: '/conjugation', labelEs: 'Verbos', labelZh: '变位', icon: Table2, badge: 0 },
@@ -120,7 +121,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E8E1D5] bg-white/95 backdrop-blur-md md:hidden">
-        <div className="grid grid-cols-5 px-1 py-1.5">
+        <div className="grid grid-cols-6 px-1 py-1.5">
           {navItems.map(({ to, labelZh, icon: Icon, badge }) => (
             <NavLink
               key={to}

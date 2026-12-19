@@ -7,6 +7,8 @@ import { ReviewPage } from './pages/ReviewPage';
 import { PhoneticsPage } from './pages/PhoneticsPage';
 import { ConjugationPage } from './pages/ConjugationPage';
 import { ProgressPage } from './pages/ProgressPage';
+import { TutorPage } from './pages/TutorPage';
+import { ExamPage } from './pages/ExamPage';
 
 export function App() {
   return (
@@ -16,6 +18,9 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/lesson/:lessonId" element={<LessonPage />} />
+            <Route path="/tutor" element={<TutorPage />} />
+            <Route path="/tutor/:unitId" element={<TutorPage />} />
+            <Route path="/exam/:level" element={<ExamPage />} />
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/phonetics" element={<PhoneticsPage />} />
             <Route path="/conjugation" element={<ConjugationPage />} />

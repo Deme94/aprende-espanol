@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   AudioWaveform,
   BookOpen,
+  Users,
+  Award,
 } from 'lucide-react';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -264,9 +266,93 @@ export function HomePage() {
                     );
                   })}
                 </div>
+
+                {/* Native Spanish Teacher Reinforcement Bar */}
+                <Link
+                  to={`/tutor/${unit.id}`}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs transition ${
+                    state.tutorSessions[unit.id]?.validated
+                      ? 'border-[#C6E4D4] bg-[#E7F4EE]/70 text-[#1E4D38] hover:border-[#2E7D5B]'
+                      : 'border-[#F2E0BC] bg-[#FDF5E6]/80 text-[#7D5310] hover:border-[#C9821E] hover:bg-[#FDF5E6]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Users size={16} className="shrink-0" />
+                    <div>
+                      <span className="font-extrabold">
+                        Refuerzo con profesor español (10–15 min) · 西班牙语伴侣互动强化
+                      </span>
+                      <span className="ml-2 hidden sm:inline opacity-80">
+                        含老师提问脚本、角色扮演与验收打分
+                      </span>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 font-extrabold">
+                    {state.tutorSessions[unit.id]?.validated ? (
+                      <>
+                        <CheckCircle2 size={14} /> Validado ({state.tutorSessions[unit.id].sessionsCount}x)
+                      </>
+                    ) : (
+                      <>
+                        Practicar juntos <ArrowRight size={13} />
+                      </>
+                    )}
+                  </span>
+                </Link>
               </div>
             ))}
           </div>
+
+          {/* Level Certification Panel */}
+          {(() => {
+            const courseLessons = activeCourse.units.flatMap((u) => u.lessons);
+            const doneLessons = courseLessons.filter((l) =>
+              Boolean(state.completedLessons[l.id])
+            ).length;
+            const doneTutors = activeCourse.units.filter(
+              (u) => state.tutorSessions[u.id]?.validated
+            ).length;
+            const examRec = state.examResults[activeCourse.level];
+            return (
+              <div className="mt-7 rounded-2xl border border-[#E8E1D5] bg-gradient-to-r from-[#FAF8F4] to-[#FFF6EC] p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E242B]">
+                    <Award size={16} className="text-[#C9821E]" />
+                    <span>Acreditación Real · Nivel {activeCourse.level} 等级达标检测</span>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs font-semibold text-[#5B6470]">
+                    <span>
+                      自学课程：<strong>{doneLessons}/{courseLessons.length}</strong>
+                    </span>
+                    <span>
+                      外教/伴侣验收：<strong>{doneTutors}/{activeCourse.units.length}</strong>
+                    </span>
+                    <span>
+                      模拟考试：
+                      <strong
+                        className={examRec?.passed ? 'text-[#2E7D5B]' : 'text-[#B83B2A]'}
+                      >
+                        {examRec
+                          ? examRec.passed
+                            ? `已通过 (${examRec.bestScore}%)`
+                            : `最高 ${examRec.bestScore}% (未过)`
+                          : '待参加'}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+                <Link
+                  to={`/exam/${activeCourse.level}`}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E242B] px-6 text-xs font-bold text-white shadow-xs transition hover:bg-[#D94E3B]"
+                >
+                  <Award size={15} />
+                  <span>
+                    {examRec?.passed ? `重考 ${activeCourse.level} 认证` : `参加 ${activeCourse.level} 模拟考试`}
+                  </span>
+                </Link>
+              </div>
+            );
+          })()}
         </div>
       </section>
     </div>
