@@ -12,6 +12,7 @@ import {
   BookOpen,
   Users,
   Award,
+  BookMarked,
 } from 'lucide-react';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -46,7 +47,7 @@ export function HomePage() {
               ¡Bienvenida! 从零基础到流畅说西语 <span className="text-[#D94E3B]">A0 → B1</span>
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-[#5B6470] sm:text-base">
-              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)，每课配有中西语法对比、原声慢速朗读、真实情景对话、8种互动练习、口语跟读与 SRS 智能复习。
+              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)：<strong>42 节系统课 · 21 个单元 · 850+ 词汇 · 21 次伴侣互动验收 · 4 套 DELE 模拟考</strong>，配备真人级西班牙原生神经网络配音（Elvira &amp; Álvaro）。
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -55,6 +56,13 @@ export function HomePage() {
               >
                 <span>{completedCount === 0 ? '开始第一课' : '继续学习'}: {nextLesson.titleZh}</span>
                 <ArrowRight size={17} />
+              </Link>
+              <Link
+                to="/vocab"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[#C6E4D4] bg-[#E7F4EE] px-5 text-sm font-semibold text-[#1E4D38] transition hover:border-[#2E7D5B]"
+              >
+                <BookMarked size={16} className="text-[#2E7D5B]" />
+                <span>480词分类词库</span>
               </Link>
               <Link
                 to="/phonetics"

@@ -321,6 +321,7 @@ export interface UserSettings {
   speechRate: 0.7 | 1.0;
   preferredVoiceURI: string;
   dailyGoalXp: number;
+  audioEngine?: 'native' | 'browser';
 }
 
 export interface ProgressState {

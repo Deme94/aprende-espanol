@@ -1,6 +1,9 @@
+import { AUDIO_MANIFEST } from '../data/audioManifest';
+
 export interface SpeechOptions {
   rate?: number;
   voiceURI?: string;
+  engine?: 'native' | 'browser';
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (err: string) => void;
@@ -54,23 +57,78 @@ declare global {
   }
 }
 
+export function normalizeAudioKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
+
+export function hasNativeAudio(text: string): boolean {
+  return Boolean(AUDIO_MANIFEST[normalizeAudioKey(text)]);
+}
+
+let activeAudioEl: HTMLAudioElement | null = null;
+
 export function isSpeechSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+function normalizeLangTag(lang: string): string {
+  return lang.replace('_', '-').toLowerCase();
+}
+
+const NEURAL_NAME_HINTS = [
+  'neural',
+  'natural',
+  'online',
+  'google',
+  'elvira',
+  'alvaro',
+  'álvaro',
+  'helena',
+  'pablo',
+  'lucia',
+  'lucía',
+  'mónica',
+  'monica',
+  'jorge',
+  'conchita',
+  'dario',
+  'darío',
+  'irene',
+  'laura',
+  'triana',
+];
+
+export function scoreSpanishVoice(voice: Pick<SpeechSynthesisVoice, 'name' | 'lang'>): number {
+  const lang = normalizeLangTag(voice.lang || '');
+  if (!lang.startsWith('es')) return -1;
+
+  const name = (voice.name || '').toLowerCase();
+  let score = lang === 'es-es' ? 70 : 40;
+
+  if (NEURAL_NAME_HINTS.some((hint) => name.includes(hint))) {
+    score += 40;
+  }
+  if (name.includes('espeak') || name.includes('festival')) {
+    score -= 35;
+  }
+  return score;
+}
+
+export function rankSpanishVoices<T extends Pick<SpeechSynthesisVoice, 'name' | 'lang'>>(
+  voices: T[]
+): T[] {
+  return voices
+    .filter((v) => scoreSpanishVoice(v) >= 0)
+    .sort((a, b) => {
+      const diff = scoreSpanishVoice(b) - scoreSpanishVoice(a);
+      if (diff !== 0) return diff;
+      return a.name.localeCompare(b.name);
+    });
+}
+
 export function getSpanishVoices(): SpeechSynthesisVoice[] {
   if (!isSpeechSynthesisSupported()) return [];
-  const all = window.speechSynthesis.getVoices();
-  const esVoices = all.filter((v) => v.lang.toLowerCase().startsWith('es'));
-  return esVoices.sort((a, b) => {
-    const aSpain = a.lang.toLowerCase() === 'es-es' ? 0 : 1;
-    const bSpain = b.lang.toLowerCase() === 'es-es' ? 0 : 1;
-    if (aSpain !== bSpain) return aSpain - bSpain;
-    const aLocal = a.localService ? 0 : 1;
-    const bLocal = b.localService ? 0 : 1;
-    if (aLocal !== bLocal) return aLocal - bLocal;
-    return a.name.localeCompare(b.name);
-  });
+  return rankSpanishVoices(window.speechSynthesis.getVoices());
 }
 
 export function pickBestEsVoice(preferredURI?: string): SpeechSynthesisVoice | null {
@@ -94,32 +152,42 @@ export function subscribeToVoices(callback: (voices: SpeechSynthesisVoice[]) => 
 }
 
 export function stopSpeaking(): void {
-  if (!isSpeechSynthesisSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeAudioEl = null;
+  }
+  if (isSpeechSynthesisSupported()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
   }
 }
 
-export function speakSpanish(text: string, options: SpeechOptions = {}): void {
+function speakWithBrowserFallback(text: string, options: SpeechOptions): void {
   if (!isSpeechSynthesisSupported()) {
     options.onError?.('unsupported');
     return;
   }
 
-  stopSpeaking();
+  const voice = pickBestEsVoice(options.voiceURI);
+  // CRITICAL: NEVER fall back to an English/non-Spanish voice!
+  if (!voice) {
+    options.onError?.('no-es-voice');
+    return;
+  }
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'es-ES';
+  utterance.voice = voice;
+  utterance.lang = normalizeLangTag(voice.lang || 'es-ES');
   utterance.rate = options.rate ?? 1.0;
   utterance.pitch = 1.0;
-
-  const voice = pickBestEsVoice(options.voiceURI);
-  if (voice) {
-    utterance.voice = voice;
-    utterance.lang = voice.lang || 'es-ES';
-  }
 
   utterance.onstart = () => options.onStart?.();
   utterance.onend = () => options.onEnd?.();
@@ -136,6 +204,42 @@ export function speakSpanish(text: string, options: SpeechOptions = {}): void {
   } catch {
     options.onError?.('unknown');
   }
+}
+
+export function speakSpanish(text: string, options: SpeechOptions = {}): void {
+  stopSpeaking();
+
+  const engine = options.engine ?? 'native';
+  const manifestFile = AUDIO_MANIFEST[normalizeAudioKey(text)];
+
+  if (engine !== 'browser' && manifestFile && typeof Audio !== 'undefined') {
+    const base = import.meta.env.BASE_URL || '/';
+    const url = `${base.endsWith('/') ? base : `${base}/`}audio/${manifestFile}`;
+    const audio = new Audio(url);
+    audio.playbackRate = options.rate ?? 1.0;
+    if ('preservesPitch' in audio) {
+      audio.preservesPitch = true;
+    }
+    activeAudioEl = audio;
+
+    audio.onplay = () => options.onStart?.();
+    audio.onended = () => {
+      if (activeAudioEl === audio) activeAudioEl = null;
+      options.onEnd?.();
+    };
+    audio.onerror = () => {
+      if (activeAudioEl === audio) activeAudioEl = null;
+      speakWithBrowserFallback(text, options);
+    };
+
+    audio.play().catch(() => {
+      if (activeAudioEl === audio) activeAudioEl = null;
+      speakWithBrowserFallback(text, options);
+    });
+    return;
+  }
+
+  speakWithBrowserFallback(text, options);
 }
 
 export function isSpeechRecognitionSupported(): boolean {

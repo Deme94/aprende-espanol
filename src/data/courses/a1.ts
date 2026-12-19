@@ -1,16 +1,17 @@
 import type { Course } from '../../types/curriculum';
+import { a1ExtraUnits } from './a1Extra';
 
 export const courseA1: Course = {
   id: 'course-a1',
   level: 'A1',
   titleEs: 'Acceso · Vida Básica',
   titleZh: 'A1 基础入门 · 日常生存',
-  subtitleZh: '自我介绍、阴阳性、家庭、ser/estar/hay、现在时、餐厅与城市出行',
+  subtitleZh: '自我介绍、阴阳性、家庭、ser/estar/hay、外貌家居、变音动词、天气进行时、超市与休闲',
   descriptionEs: 'Comunícate en situaciones cotidianas sencillas: presentarte, hablar de tu familia, pedir comida y moverte por la ciudad.',
   descriptionZh: '完成 A1 后，你可以用简单清晰的西班牙语介绍自己与家人、谈论日常作息、在西班牙餐厅点餐、在商店购物和问路。',
   accentColor: '#2E7D5B',
   badgeBg: '#E7F4EE',
-  hoursEstimate: 18,
+  hoursEstimate: 35,
   units: [
     {
       id: 'a1-u1',
@@ -1010,5 +1011,6 @@ export const courseA1: Course = {
         },
       ],
     },
+    ...a1ExtraUnits,
   ],
 };

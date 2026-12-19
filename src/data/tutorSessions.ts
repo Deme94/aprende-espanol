@@ -1,4 +1,5 @@
 import type { TutorSession } from '../types/curriculum';
+import { EXTRA_TUTOR_SESSIONS } from './tutorSessionsExtra';
 
 export const TUTOR_SESSIONS: TutorSession[] = [
   {
@@ -793,6 +794,7 @@ export const TUTOR_SESSIONS: TutorSession[] = [
       { id: 'colloquial', labelEs: 'Entiende y usa expresiones reales (qué fuerte, me da igual, a lo mejor)', labelZh: '能听懂并自然使用西班牙日常口语表达' },
     ],
   },
+  ...EXTRA_TUTOR_SESSIONS,
 ];
 
 export function getTutorSessionByUnitId(unitId: string): TutorSession | undefined {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Volume2, Snail } from 'lucide-react';
+import { Volume2, Snail, AlertCircle } from 'lucide-react';
 import { speakSpanish, stopSpeaking } from '../utils/speech';
 import { useProgress } from '../context/ProgressContext';
 
@@ -22,8 +22,10 @@ export function SpeakButton({
 }: SpeakButtonProps) {
   const { state } = useProgress();
   const [playingMode, setPlayingMode] = useState<'normal' | 'slow' | null>(null);
+  const [noVoiceWarn, setNoVoiceWarn] = useState(false);
 
   const play = (rate: number, mode: 'normal' | 'slow') => {
+    setNoVoiceWarn(false);
     if (playingMode === mode) {
       stopSpeaking();
       setPlayingMode(null);
@@ -32,9 +34,16 @@ export function SpeakButton({
     setPlayingMode(mode);
     speakSpanish(text, {
       rate,
+      engine: state.settings.audioEngine ?? 'native',
       voiceURI: state.settings.preferredVoiceURI || undefined,
       onEnd: () => setPlayingMode(null),
-      onError: () => setPlayingMode(null),
+      onError: (code) => {
+        setPlayingMode(null);
+        if (code === 'no-es-voice') {
+          setNoVoiceWarn(true);
+          setTimeout(() => setNoVoiceWarn(false), 3500);
+        }
+      },
     });
   };
 
@@ -62,7 +71,7 @@ export function SpeakButton({
           e.stopPropagation();
           play(state.settings.speechRate, 'normal');
         }}
-        title="Escuchar en español / 朗读西班牙语"
+        title="Escuchar en español de España (es-ES) / 朗读西班牙本土发音"
         aria-label={`Escuchar: ${text}`}
         className={`inline-flex items-center justify-center rounded-full font-medium transition active:scale-95 cursor-pointer ${sizeClass} ${variantClass} ${
           playingMode === 'normal' ? 'ring-2 ring-[#D94E3B]/40' : ''
@@ -76,7 +85,7 @@ export function SpeakButton({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            play(0.68, 'slow');
+            play(0.7, 'slow');
           }}
           title="Escuchar despacio (0.7x) / 慢速朗读"
           aria-label={`Escuchar despacio: ${text}`}
@@ -87,6 +96,15 @@ export function SpeakButton({
           <Snail size={size === 'lg' ? 16 : 13} />
           <span>0.7x</span>
         </button>
+      )}
+      {noVoiceWarn && (
+        <span
+          title="你的设备没有安装西班牙语语音包，请切换回“西班牙原生音频”模式"
+          className="inline-flex items-center gap-1 rounded-full bg-[#FDF5E6] px-2 py-0.5 text-[10px] font-bold text-[#9C6615]"
+        >
+          <AlertCircle size={11} />
+          <span>无西语语音</span>
+        </span>
       )}
     </span>
   );

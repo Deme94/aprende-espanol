@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Layers, RotateCcw, Headphones, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Layers, RotateCcw, Headphones, Sparkles, CheckCircle2, BookMarked } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import { isCardDue, previewIntervalLabel, type SrsQuality } from '../utils/srs';
 import type { CefrLevel } from '../types/curriculum';
@@ -121,13 +122,22 @@ export function ReviewPage() {
           <p className="text-sm text-[#5B6470]">
             进入任意课程后词汇会自动加入；也可以一键导入 A0 入门高频词包立刻开始体验！
           </p>
-          <button
-            type="button"
-            onClick={seedStarterPack}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-6 text-sm font-bold text-white hover:bg-[#B83B2A] cursor-pointer"
-          >
-            <span>一键导入 A0 高频词包</span>
-          </button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={seedStarterPack}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-6 text-sm font-bold text-white hover:bg-[#B83B2A] cursor-pointer"
+            >
+              <span>一键导入 A0 高频词包</span>
+            </button>
+            <Link
+              to="/vocab"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#C6E4D4] bg-[#E7F4EE] px-6 text-sm font-bold text-[#1E4D38] hover:border-[#2E7D5B]"
+            >
+              <BookMarked size={16} />
+              <span>浏览 480 词主题词库</span>
+            </Link>
+          </div>
         </div>
       ) : !currentCard ? (
         <div className="rounded-3xl border border-[#C6E4D4] bg-[#F5FBF8] p-10 text-center space-y-3 shadow-xs">

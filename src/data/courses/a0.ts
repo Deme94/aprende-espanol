@@ -10,7 +10,7 @@ export const courseA0: Course = {
   descriptionZh: '攻克西班牙语核心发音难点（大舌颤音、咬舌音、清浊辅音与重音），掌握在西班牙生活的第一批实用表达。',
   accentColor: '#D94E3B',
   badgeBg: '#FCECE9',
-  hoursEstimate: 6,
+  hoursEstimate: 8,
   units: [
     {
       id: 'a0-u1',

@@ -18,6 +18,7 @@ import { useProgress } from '../context/ProgressContext';
 import { COURSES } from '../data/curriculum';
 import { getTodayKey } from '../store/progressStore';
 import { subscribeToVoices, speakSpanish } from '../utils/speech';
+import { AUDIO_CLIP_COUNT } from '../data/audioManifest';
 
 export function ProgressPage() {
   const {
@@ -318,18 +319,48 @@ export function ProgressPage() {
 
       {/* Voice & Backup Settings */}
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-5">
-        <h2 className="text-base font-extrabold text-[#1E242B]">语音偏好与数据备份</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold text-[#1E242B]">语音偏好与数据备份</h2>
+          <span className="rounded-full bg-[#E7F4EE] px-3 py-1 text-[11px] font-bold text-[#2E7D5B]">
+            ✓ 已内置 {AUDIO_CLIP_COUNT} 条西班牙原生配音 (es-ES)
+          </span>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <label className="text-xs font-bold text-[#5B6470]">西班牙语发音人（优先 es-ES）</label>
+            <label className="text-xs font-bold text-[#5B6470]">朗读引擎（彻底告别英语口音！）</label>
             <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => patchSettings({ audioEngine: 'native' })}
+                className={`flex-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
+                  (state.settings.audioEngine ?? 'native') === 'native'
+                    ? 'border-[#2E7D5B] bg-[#E7F4EE] text-[#1E4D38]'
+                    : 'border-[#E8E1D5] bg-[#FAF8F4] text-[#5B6470]'
+                }`}
+              >
+                🇪🇸 西班牙原生配音（推荐 · Elvira &amp; Álvaro）
+              </button>
+              <button
+                type="button"
+                onClick={() => patchSettings({ audioEngine: 'browser' })}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
+                  state.settings.audioEngine === 'browser'
+                    ? 'border-[#1E242B] bg-[#1E242B] text-white'
+                    : 'border-[#E8E1D5] bg-[#FAF8F4] text-[#5B6470]'
+                }`}
+              >
+                浏览器语音
+              </button>
+            </div>
+            <div className="flex gap-2 pt-1">
               <select
                 value={state.settings.preferredVoiceURI}
+                disabled={(state.settings.audioEngine ?? 'native') === 'native'}
                 onChange={(e) => patchSettings({ preferredVoiceURI: e.target.value })}
-                className="flex-1 rounded-xl border border-[#E8E1D5] bg-[#FAF8F4] px-3 py-2.5 text-xs font-semibold text-[#1E242B] outline-none"
+                className="flex-1 rounded-xl border border-[#E8E1D5] bg-[#FAF8F4] px-3 py-2.5 text-xs font-semibold text-[#1E242B] outline-none disabled:opacity-50"
               >
-                <option value="">自动选择最佳西班牙语语音</option>
+                <option value="">自动选择最佳西班牙语语音（绝不回退英语）</option>
                 {voices.map((v) => (
                   <option key={v.voiceURI} value={v.voiceURI}>
                     {v.name} ({v.lang})
@@ -341,6 +372,7 @@ export function ProgressPage() {
                 onClick={() =>
                   speakSpanish('¡Hola! ¿Cómo estás? Vamos a aprender español.', {
                     rate: state.settings.speechRate,
+                    engine: state.settings.audioEngine ?? 'native',
                     voiceURI: state.settings.preferredVoiceURI || undefined,
                   })
                 }

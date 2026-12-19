@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   speechRate: 1.0,
   preferredVoiceURI: '',
   dailyGoalXp: 60,
+  audioEngine: 'native',
 };
 
 export function createInitialProgress(): ProgressState {
@@ -98,6 +99,7 @@ export function validateProgress(raw: unknown): ProgressState | null {
       typeof settingsObj.dailyGoalXp === 'number' && settingsObj.dailyGoalXp > 0
         ? settingsObj.dailyGoalXp
         : DEFAULT_SETTINGS.dailyGoalXp,
+    audioEngine: settingsObj.audioEngine === 'browser' ? 'browser' : 'native',
   };
 
   return {

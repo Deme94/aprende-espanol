@@ -1,16 +1,17 @@
 import type { Course } from '../../types/curriculum';
+import { a2ExtraUnits } from './a2Extra';
 
 export const courseA2: Course = {
   id: 'course-a2',
   level: 'A2',
   titleEs: 'Plataforma · Pasados y Rutinas',
   titleZh: 'A2 进阶 · 喜好、过去与计划',
-  subtitleZh: 'gustar、自反动词与看病、三种过去时与将来计划',
+  subtitleZh: 'gustar、自反动词与看病、三种过去时、比较级、代词、义务规则、旅行酒店与职场科技',
   descriptionEs: 'Expresa tus gustos, describe tu salud y hábitos, cuenta experiencias pasadas y organiza planes futuros.',
   descriptionZh: '完成 A2 后，你可以自如地谈论喜好、讲述今天或去年发生的事、回忆童年、看医生描述症状，以及用西班牙语约未来计划。',
   accentColor: '#C9821E',
   badgeBg: '#FDF5E6',
-  hoursEstimate: 22,
+  hoursEstimate: 40,
   units: [
     {
       id: 'a2-u1',
@@ -768,5 +769,6 @@ export const courseA2: Course = {
         },
       ],
     },
+    ...a2ExtraUnits,
   ],
 };

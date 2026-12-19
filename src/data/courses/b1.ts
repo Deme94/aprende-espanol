@@ -1,16 +1,17 @@
 import type { Course } from '../../types/curriculum';
+import { b1ExtraUnits } from './b1Extra';
 
 export const courseB1: Course = {
   id: 'course-b1',
   level: 'B1',
   titleEs: 'Umbral · Español Normal',
   titleZh: 'B1 实用流畅 · 正常交流水平',
-  subtitleZh: '过去时对比、por/para、代词、命令式、虚拟式入门、表达观点与地道口语',
+  subtitleZh: '过去时对比、por/para、命令式、虚拟式全套、条件式、动词短语、间接引语与地道口语',
   descriptionEs: 'Da el salto al español independiente: cuenta historias, aconseja, opina, resuelve trámites y habla con naturalidad en España.',
   descriptionZh: '完成 B1 后，你就达到了“正常独立交流”的实用水平：能讲完整故事、提建议、表达观点与情绪、处理租房和工作等日常事务，并听懂西班牙人的地道口语。',
   accentColor: '#4A5F8A',
   badgeBg: '#EBF0F7',
-  hoursEstimate: 26,
+  hoursEstimate: 50,
   units: [
     {
       id: 'b1-u1',
@@ -768,5 +769,6 @@ export const courseB1: Course = {
         },
       ],
     },
+    ...b1ExtraUnits,
   ],
 };
