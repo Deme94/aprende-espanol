@@ -176,7 +176,10 @@ export function stopSpeaking(): void {
   }
   if (isSpeechSynthesisSupported()) {
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
     } catch {
       // ignore
     }
@@ -253,6 +256,11 @@ export function speakSpanish(text: string, options: SpeechOptions = {}): void {
   }
 
   speakWithBrowserFallback(text, options);
+}
+
+export function isIosNonSafariBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
 }
 
 export function isSpeechRecognitionSupported(): boolean {
@@ -336,7 +344,7 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
   rec.lang = 'es-ES';
   rec.continuous = false;
   rec.interimResults = true;
-  rec.maxAlternatives = 3;
+  rec.maxAlternatives = 1;
 
   let started = false;
   let delivered = false;
