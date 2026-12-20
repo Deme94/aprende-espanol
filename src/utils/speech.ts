@@ -16,6 +16,7 @@ export type RecognitionErrorCode =
   | 'no-speech'
   | 'network'
   | 'language-not-supported'
+  | 'insecure-context'
   | 'unsupported'
   | 'aborted'
   | 'start-failed'
@@ -54,6 +55,7 @@ interface SpeechRecognitionInstance {
   onend: (() => void) | null;
   onstart: (() => void) | null;
   onaudiostart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -262,7 +264,7 @@ export interface RecognizerCallbacks {
   onStart?: () => void;
   onInterim?: (text: string) => void;
   onResult: (alternatives: string[]) => void;
-  onError?: (code: RecognitionErrorCode) => void;
+  onError?: (code: RecognitionErrorCode, rawError?: string) => void;
   onEnd?: () => void;
 }
 
@@ -272,30 +274,38 @@ export interface RecognizerController {
   abort: () => void;
 }
 
+export async function requestMicrophonePermission(): Promise<
+  'granted' | 'denied' | 'no-mic' | 'unsupported'
+> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    return 'unsupported';
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch {
+        // ignore
+      }
+    });
+    return 'granted';
+  } catch (err) {
+    const name =
+      err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : '';
+    if (
+      name === 'NotFoundError' ||
+      name === 'DevicesNotFoundError' ||
+      name === 'NotReadableError' ||
+      name === 'OverconstrainedError'
+    ) {
+      return 'no-mic';
+    }
+    return 'denied';
+  }
+}
+
 let activeRecognizer: RecognizerController | null = null;
-let cloudSttUnavailable = false;
-
-export function isCloudSttFallbackError(code: RecognitionErrorCode): boolean {
-  return (
-    code === 'network' ||
-    code === 'service-not-allowed' ||
-    code === 'unsupported' ||
-    code === 'language-not-supported' ||
-    code === 'start-failed'
-  );
-}
-
-export function isCloudSttMarkedUnavailable(): boolean {
-  return cloudSttUnavailable;
-}
-
-export function markCloudSttUnavailable(): void {
-  cloudSttUnavailable = true;
-}
-
-export function resetCloudSttAvailability(): void {
-  cloudSttUnavailable = false;
-}
 
 function mapRecognitionError(raw: string): RecognitionErrorCode {
   if (
@@ -333,17 +343,8 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
   let hadError = false;
   let userStopped = false;
   let lastInterim = '';
-  let startTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const clearWatchdog = () => {
-    if (startTimer !== null) {
-      clearTimeout(startTimer);
-      startTimer = null;
-    }
-  };
 
   const markStarted = () => {
-    clearWatchdog();
     if (!started) {
       started = true;
       callbacks.onStart?.();
@@ -352,6 +353,7 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
 
   rec.onstart = markStarted;
   rec.onaudiostart = markStarted;
+  rec.onspeechstart = markStarted;
 
   rec.onresult = (event: SpeechRecognitionEventLike) => {
     markStarted();
@@ -382,21 +384,26 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
   };
 
   rec.onerror = (event: SpeechRecognitionErrorEventLike) => {
-    clearWatchdog();
-    const mapped = mapRecognitionError(event.error || 'unknown');
+    const raw = event.error || 'unknown';
+    const mapped = mapRecognitionError(raw);
     if (mapped === 'aborted' && userStopped) {
       return;
     }
     hadError = true;
     if (mapped === 'aborted' && !started && !userStopped) {
-      callbacks.onError?.('start-failed');
+      callbacks.onError?.('start-failed', raw);
       return;
     }
-    callbacks.onError?.(mapped);
+    callbacks.onError?.(mapped, raw);
   };
 
   const controller: RecognizerController = {
     start: () => {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        callbacks.onError?.('insecure-context');
+        return;
+      }
+
       stopSpeaking();
       if (activeRecognizer && activeRecognizer !== controller) {
         activeRecognizer.abort();
@@ -408,33 +415,18 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
       hadError = false;
       userStopped = false;
       lastInterim = '';
-      clearWatchdog();
-
-      startTimer = setTimeout(() => {
-        if (!started && !hadError && !userStopped) {
-          hadError = true;
-          try {
-            rec.abort();
-          } catch {
-            // ignore
-          }
-          if (activeRecognizer === controller) activeRecognizer = null;
-          callbacks.onError?.('start-failed');
-        }
-      }, 2500);
 
       try {
         rec.start();
-      } catch {
-        clearWatchdog();
+      } catch (err) {
         if (activeRecognizer === controller) activeRecognizer = null;
         hadError = true;
-        callbacks.onError?.('start-failed');
+        const raw = err instanceof Error ? err.message : undefined;
+        callbacks.onError?.('start-failed', raw);
       }
     },
     stop: () => {
       userStopped = true;
-      clearWatchdog();
       try {
         rec.stop();
       } catch {
@@ -443,7 +435,6 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
     },
     abort: () => {
       userStopped = true;
-      clearWatchdog();
       if (activeRecognizer === controller) activeRecognizer = null;
       try {
         rec.abort();
@@ -454,7 +445,6 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
   };
 
   rec.onend = () => {
-    clearWatchdog();
     if (activeRecognizer === controller) activeRecognizer = null;
     if (!delivered && lastInterim.trim().length > 0) {
       delivered = true;

@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createSpanishRecognizer,
-  isCloudSttFallbackError,
   normalizeAudioKey,
   rankSpanishVoices,
-  resetCloudSttAvailability,
   scoreSpanishVoice,
   type RecognitionErrorCode,
 } from '../utils/speech';
@@ -17,6 +15,7 @@ class MockSpeechRecognition {
   maxAlternatives = 1;
   onstart: (() => void) | null = null;
   onaudiostart: (() => void) | null = null;
+  onspeechstart: (() => void) | null = null;
   onresult: ((ev: unknown) => void) | null = null;
   onerror: ((ev: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
@@ -47,8 +46,8 @@ const originalWindow = g.window;
 describe('speech voice ranking and recognition lifecycle', () => {
   beforeEach(() => {
     MockSpeechRecognition.instances = [];
-    resetCloudSttAvailability();
     g.window = {
+      isSecureContext: true,
       SpeechRecognition: MockSpeechRecognition,
     };
   });
@@ -150,13 +149,20 @@ describe('speech voice ranking and recognition lifecycle', () => {
     expect(results).toEqual([['hola buenos dias']]);
   });
 
-  it('classifies cloud STT fallback errors accurately', () => {
-    expect(isCloudSttFallbackError('network')).toBe(true);
-    expect(isCloudSttFallbackError('service-not-allowed')).toBe(true);
-    expect(isCloudSttFallbackError('start-failed')).toBe(true);
-    expect(isCloudSttFallbackError('unsupported')).toBe(true);
-    expect(isCloudSttFallbackError('language-not-supported')).toBe(true);
-    expect(isCloudSttFallbackError('not-allowed')).toBe(false);
-    expect(isCloudSttFallbackError('no-speech')).toBe(false);
+  it('reports insecure-context when page is not served over HTTPS', () => {
+    g.window = {
+      isSecureContext: false,
+      SpeechRecognition: MockSpeechRecognition,
+    };
+    const errors: RecognitionErrorCode[] = [];
+    const r = createSpanishRecognizer({
+      onResult: () => {},
+      onError: (code) => errors.push(code),
+    });
+
+    r.start();
+
+    expect(errors).toEqual(['insecure-context']);
+    expect(MockSpeechRecognition.instances[0].started).toBe(0);
   });
 });

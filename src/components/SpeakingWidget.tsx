@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Square, RotateCcw, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Mic, Square, RotateCcw, CheckCircle2, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import {
   createSpanishRecognizer,
-  isCloudSttFallbackError,
-  isCloudSttMarkedUnavailable,
   isSpeechRecognitionSupported,
-  markCloudSttUnavailable,
-  stopSpeaking,
+  requestMicrophonePermission,
+  type RecognitionErrorCode,
   type RecognizerController,
 } from '../utils/speech';
-import {
-  createMicRecorder,
-  isMicRecordingSupported,
-  type MicRecorderController,
-} from '../utils/micRecorder';
 import { evaluateSpokenSpanish, type SpokenEvaluationResult } from '../utils/textMatch';
 import { SpeakButton } from './SpeakButton';
 
-type MicPhase = 'idle' | 'starting' | 'listening' | 'recording-local';
+type MicPhase = 'idle' | 'starting' | 'listening';
+
+const PERM_RETRY_CODES = new Set<RecognitionErrorCode>([
+  'not-allowed',
+  'service-not-allowed',
+  'audio-capture',
+  'start-failed',
+]);
 
 interface SpeakingWidgetProps {
   targetEs: string;
@@ -32,116 +32,67 @@ export function SpeakingWidget({
   phoneticTipZh,
   onResult,
 }: SpeakingWidgetProps) {
-  const sttSupported = isSpeechRecognitionSupported();
-  const localSupported = isMicRecordingSupported();
-  const anyMicSupported = sttSupported || localSupported;
-
+  const supported = isSpeechRecognitionSupported();
   const [phase, setPhase] = useState<MicPhase>('idle');
-  const [micMode, setMicMode] = useState<'stt' | 'local'>(() =>
-    sttSupported && !isCloudSttMarkedUnavailable() ? 'stt' : 'local'
-  );
   const [interim, setInterim] = useState('');
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
-  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<RecognitionErrorCode | null>(null);
+  const [permCheckStatus, setPermCheckStatus] = useState<string | null>(null);
+  const [checkingPerm, setCheckingPerm] = useState(false);
   const [evaluation, setEvaluation] = useState<SpokenEvaluationResult | null>(null);
   const [selfChecked, setSelfChecked] = useState(false);
-
   const controllerRef = useRef<RecognizerController | null>(null);
-  const recorderRef = useRef<MicRecorderController | null>(null);
-  const recordedUrlRef = useRef<string | null>(null);
-
-  const replaceRecordedUrl = (nextUrl: string | null) => {
-    if (recordedUrlRef.current && recordedUrlRef.current !== nextUrl) {
-      try {
-        URL.revokeObjectURL(recordedUrlRef.current);
-      } catch {
-        // ignore
-      }
-    }
-    recordedUrlRef.current = nextUrl;
-    setRecordedUrl(nextUrl);
-  };
 
   useEffect(() => {
     setPhase('idle');
     setInterim('');
-    setAudioLevel(0);
-    setFallbackNotice(null);
     setErrorMsg(null);
+    setErrorCode(null);
+    setPermCheckStatus(null);
     setEvaluation(null);
     setSelfChecked(false);
-    replaceRecordedUrl(null);
     return () => {
       controllerRef.current?.abort();
-      recorderRef.current?.abort();
-      if (recordedUrlRef.current) {
-        try {
-          URL.revokeObjectURL(recordedUrlRef.current);
-        } catch {
-          // ignore
-        }
-        recordedUrlRef.current = null;
-      }
     };
   }, [targetEs]);
 
-  const startLocalRecording = (notice?: string) => {
-    stopSpeaking();
-    setErrorMsg(null);
-    setEvaluation(null);
-    setInterim('');
-    setAudioLevel(0);
-    replaceRecordedUrl(null);
-    if (notice) setFallbackNotice(notice);
-    setPhase('starting');
-
-    const recorder = createMicRecorder({
-      onStart: () => setPhase('recording-local'),
-      onLevel: (lvl) => setAudioLevel(lvl),
-      onComplete: (url) => {
-        replaceRecordedUrl(url);
-        setAudioLevel(0);
-        setPhase('idle');
-      },
-      onError: (code) => {
-        setAudioLevel(0);
-        setPhase('idle');
-        if (code === 'not-allowed') {
-          setErrorMsg('麦克风权限被拒绝，请在浏览器地址栏左侧允许麦克风。');
-        } else if (code === 'no-mic') {
-          setErrorMsg('未检测到可用麦克风，或麦克风正被其他应用占用。');
-        } else if (code === 'unsupported') {
-          setErrorMsg('当前浏览器不支持麦克风本地录音。');
-        } else {
-          setErrorMsg('无法启动录音，请检查麦克风后重试。');
-        }
-      },
-      onEnd: () => {
-        setAudioLevel(0);
-        setPhase((prev) => (prev === 'recording-local' || prev === 'starting' ? 'idle' : prev));
-      },
-    });
-
-    recorderRef.current = recorder;
-    void recorder.start();
+  const formatErrorMessage = (code: RecognitionErrorCode, raw?: string): string => {
+    if (code === 'not-allowed') {
+      return '麦克风权限被拒绝。请在手机浏览器地址栏左侧点击锁形图标允许 deme94.github.io 使用麦克风，并检查手机“设置 → 应用 → Chrome/Safari → 权限 → 麦克风”。请勿在微信/WhatsApp/Telegram 内置浏览器中打开。';
+    }
+    if (code === 'service-not-allowed') {
+      return '语音识别服务被系统拦截。iPhone Safari 请开启“设置 → 通用 → 键盘 → 启用听写”；Android 请直接用 Chrome 打开（不要在微信/WhatsApp 内打开）。';
+    }
+    if (code === 'audio-capture') {
+      return '未检测到可用麦克风，或麦克风正被其他应用占用。';
+    }
+    if (code === 'no-speech') {
+      return '没有检测到声音，请靠近麦克风重试一次。';
+    }
+    if (code === 'network') {
+      return '语音识别服务暂时无法连接（需要网络并使用 Chrome 或 Safari）。';
+    }
+    if (code === 'language-not-supported') {
+      return '当前浏览器未启用西语（es-ES）语音识别。';
+    }
+    if (code === 'insecure-context') {
+      return '请通过 HTTPS 地址打开本网站以使用麦克风（https://deme94.github.io/aprende-espanol/）。';
+    }
+    if (code === 'unsupported') {
+      return '当前浏览器不支持语音识别（建议使用 Chrome 或 Safari）。';
+    }
+    return `无法启动麦克风${raw ? ` (${raw})` : ''}，请检查权限后在 Chrome 或 Safari 中重试。`;
   };
 
   const startRecording = () => {
     if (phase !== 'idle') return;
     setErrorMsg(null);
+    setErrorCode(null);
+    setPermCheckStatus(null);
     setInterim('');
     setEvaluation(null);
-    setFallbackNotice(null);
-    replaceRecordedUrl(null);
-
-    if (micMode === 'local' || !sttSupported || isCloudSttMarkedUnavailable()) {
-      startLocalRecording();
-      return;
-    }
-
     setPhase('starting');
+
     const rec = createSpanishRecognizer({
       onStart: () => setPhase('listening'),
       onInterim: (text) => setInterim(text),
@@ -151,29 +102,11 @@ export function SpeakingWidget({
         setPhase('idle');
         onResult?.(res.passed, res.score);
       },
-      onError: (code) => {
-        if (isCloudSttFallbackError(code)) {
-          markCloudSttUnavailable();
-          setMicMode('local');
-          if (localSupported) {
-            startLocalRecording('当前浏览器暂不支持云端语音评分，已自动切换为本地录音回放，方便对比原声跟读。');
-            return;
-          }
-          setPhase('idle');
-          setErrorMsg('当前浏览器暂不支持语音识别服务。请听示范原声跟读并点击下方自评按钮。');
-          return;
-        }
-
+      onError: (code, raw) => {
         setPhase('idle');
-        if (code === 'not-allowed') {
-          setErrorMsg('麦克风权限被拒绝。请在浏览器地址栏允许麦克风，或直接点击下方“我已大声跟读”。');
-        } else if (code === 'audio-capture') {
-          setErrorMsg('未检测到可用麦克风，请检查音频设备。');
-        } else if (code === 'no-speech') {
-          setErrorMsg('没有检测到声音，请靠近麦克风重试一次。');
-        } else if (code !== 'aborted') {
-          setErrorMsg('语音识别遇到小问题，请再试一次或切换为“本地录音”。');
-        }
+        if (code === 'aborted') return;
+        setErrorCode(code);
+        setErrorMsg(formatErrorMessage(code, raw));
       },
       onEnd: () => {
         setPhase((prev) => (prev === 'listening' || prev === 'starting' ? 'idle' : prev));
@@ -185,12 +118,26 @@ export function SpeakingWidget({
   };
 
   const stopRecording = () => {
-    if (phase === 'recording-local') {
-      recorderRef.current?.stop();
-      return;
-    }
     controllerRef.current?.stop();
     setPhase('idle');
+  };
+
+  const handleCheckPermission = async () => {
+    setCheckingPerm(true);
+    setPermCheckStatus(null);
+    const status = await requestMicrophonePermission();
+    setCheckingPerm(false);
+    if (status === 'granted') {
+      setPermCheckStatus('麦克风权限已开启 ✓ — 请再次点击“点击开口跟读”。');
+    } else if (status === 'no-mic') {
+      setPermCheckStatus('未检测到可用麦克风，或麦克风正被占用。');
+    } else if (status === 'unsupported') {
+      setPermCheckStatus('当前浏览器不支持主动检查麦克风权限。');
+    } else {
+      setPermCheckStatus(
+        '浏览器仍拒绝麦克风权限。请在网址锁形图标以及手机系统“设置 → 权限 → 麦克风”中允许。'
+      );
+    }
   };
 
   const handleSelfCheck = () => {
@@ -199,22 +146,6 @@ export function SpeakingWidget({
   };
 
   const isActive = phase !== 'idle';
-  const mainLabel =
-    phase === 'starting'
-      ? '正在启动麦克风…'
-      : phase === 'listening'
-        ? '停止 / 正在聆听…'
-        : phase === 'recording-local'
-          ? '停止录音'
-          : micMode === 'local'
-            ? recordedUrl
-              ? '重新录音'
-              : '录音跟读'
-            : evaluation
-              ? '再说一遍'
-              : '点击开口跟读';
-
-  const barMultipliers = [0.45, 0.85, 1.0, 0.7, 0.5];
 
   return (
     <div className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
@@ -233,33 +164,8 @@ export function SpeakingWidget({
         </div>
       )}
 
-      {sttSupported && localSupported && (
-        <div className="mt-3 inline-flex rounded-full border border-[#E8E1D5] bg-[#FAF8F4] p-0.5 text-[11px] font-bold">
-          <button
-            type="button"
-            disabled={isActive}
-            onClick={() => setMicMode('stt')}
-            className={`rounded-full px-3 py-1 transition cursor-pointer disabled:opacity-50 ${
-              micMode === 'stt' ? 'bg-[#1E242B] text-white' : 'text-[#5B6470]'
-            }`}
-          >
-            智能评分
-          </button>
-          <button
-            type="button"
-            disabled={isActive}
-            onClick={() => setMicMode('local')}
-            className={`rounded-full px-3 py-1 transition cursor-pointer disabled:opacity-50 ${
-              micMode === 'local' ? 'bg-[#D94E3B] text-white' : 'text-[#5B6470]'
-            }`}
-          >
-            本地录音
-          </button>
-        </div>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {anyMicSupported ? (
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {supported ? (
           <button
             type="button"
             onClick={isActive ? stopRecording : startRecording}
@@ -270,18 +176,26 @@ export function SpeakingWidget({
             }`}
           >
             {phase === 'starting' ? (
-              <Loader2 size={17} className="animate-spin" />
-            ) : isActive ? (
-              <Square size={16} fill="currentColor" />
+              <>
+                <Loader2 size={17} className="animate-spin" />
+                <span>正在启动麦克风…</span>
+              </>
+            ) : phase === 'listening' ? (
+              <>
+                <Square size={16} fill="currentColor" />
+                <span>停止 / 正在聆听…</span>
+              </>
             ) : (
-              <Mic size={18} />
+              <>
+                <Mic size={18} />
+                <span>{evaluation ? '再说一遍' : '点击开口跟读'}</span>
+              </>
             )}
-            <span>{mainLabel}</span>
           </button>
         ) : (
           <div className="inline-flex items-center gap-2 rounded-xl bg-[#F3EEE5] px-4 py-2.5 text-xs text-[#5B6470]">
             <AlertCircle size={15} className="shrink-0 text-[#C9821E]" />
-            <span>当前浏览器无法访问麦克风。</span>
+            <span>请使用 Chrome 或 Safari 进行语音评分。</span>
           </div>
         )}
 
@@ -298,15 +212,15 @@ export function SpeakingWidget({
           <span>{selfChecked ? '已完成跟读' : '我已大声跟读'}</span>
         </button>
 
-        {(evaluation || recordedUrl) && (
+        {evaluation && (
           <button
             type="button"
             onClick={() => {
               setEvaluation(null);
               setInterim('');
               setErrorMsg(null);
-              setFallbackNotice(null);
-              replaceRecordedUrl(null);
+              setErrorCode(null);
+              setPermCheckStatus(null);
             }}
             className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#5B6470] hover:bg-[#F3EEE5] cursor-pointer"
           >
@@ -329,63 +243,28 @@ export function SpeakingWidget({
         </div>
       )}
 
-      {phase === 'recording-local' && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#F2C6BF] bg-[#FCECE9] px-4 py-2.5">
-          <span className="text-xs font-bold text-[#B83B2A]">
-            🎙️ 正在录音…读完后点击“停止录音”。
-          </span>
-          <div className="flex h-6 items-end gap-1" aria-label="麦克风音量">
-            {barMultipliers.map((mult, idx) => {
-              const heightPct = Math.max(18, Math.min(100, Math.round(audioLevel * mult)));
-              return (
-                <span
-                  key={idx}
-                  className="w-1.5 rounded-full bg-[#D94E3B] transition-all duration-75"
-                  style={{ height: `${heightPct}%` }}
-                />
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {fallbackNotice && (
-        <div className="mt-3 rounded-xl border border-[#F2E0BC] bg-[#FDF5E6] px-3.5 py-2 text-xs font-medium text-[#7D5310]">
-          {fallbackNotice}
-        </div>
-      )}
-
       {errorMsg && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#FCECE9] px-3.5 py-2.5 text-xs text-[#B83B2A]">
-          <AlertCircle size={15} className="mt-0.5 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {recordedUrl && (
-        <div className="mt-4 rounded-xl border border-[#B8DCCB] bg-[#F5FBF8] p-4 space-y-3 animate-fade-in">
-          <p className="text-xs font-bold text-[#2E7D5B]">
-            录音完成 — 点击播放听听自己的发音并与原声对比：
-          </p>
-          <audio controls src={recordedUrl} className="h-9 w-full max-w-xs" />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleSelfCheck}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#2E7D5B] px-4 text-xs font-bold text-white hover:bg-[#256649] cursor-pointer"
-            >
-              <CheckCircle2 size={14} />
-              <span>发音不错，完成跟读</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => startLocalRecording()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E8E1D5] bg-white px-4 text-xs font-bold text-[#1E242B] cursor-pointer"
-            >
-              <RotateCcw size={13} />
-              <span>重新录音</span>
-            </button>
+        <div className="mt-3 space-y-2 rounded-xl bg-[#FCECE9] px-3.5 py-3 text-xs text-[#B83B2A]">
+          <div className="flex items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{errorMsg}</span>
           </div>
+          {errorCode && PERM_RETRY_CODES.has(errorCode) && (
+            <div className="space-y-1.5 pl-6">
+              <button
+                type="button"
+                disabled={checkingPerm}
+                onClick={() => void handleCheckPermission()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#B83B2A]/30 bg-white px-3 py-1 text-[11px] font-bold text-[#B83B2A] hover:bg-[#FFF5F3] cursor-pointer disabled:opacity-60"
+              >
+                <ShieldCheck size={13} />
+                <span>{checkingPerm ? '检查中…' : '检查麦克风权限'}</span>
+              </button>
+              {permCheckStatus && (
+                <p className="text-[11px] font-semibold text-[#1E242B]">{permCheckStatus}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
