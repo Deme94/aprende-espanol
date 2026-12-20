@@ -9,7 +9,17 @@ export interface SpeechOptions {
   onError?: (err: string) => void;
 }
 
-export type RecognitionErrorCode = 'not-allowed' | 'no-speech' | 'network' | 'unsupported' | 'aborted' | 'unknown';
+export type RecognitionErrorCode =
+  | 'not-allowed'
+  | 'service-not-allowed'
+  | 'audio-capture'
+  | 'no-speech'
+  | 'network'
+  | 'language-not-supported'
+  | 'unsupported'
+  | 'aborted'
+  | 'start-failed'
+  | 'unknown';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -43,6 +53,7 @@ interface SpeechRecognitionInstance {
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
   onstart: (() => void) | null;
+  onaudiostart?: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -261,6 +272,46 @@ export interface RecognizerController {
   abort: () => void;
 }
 
+let activeRecognizer: RecognizerController | null = null;
+let cloudSttUnavailable = false;
+
+export function isCloudSttFallbackError(code: RecognitionErrorCode): boolean {
+  return (
+    code === 'network' ||
+    code === 'service-not-allowed' ||
+    code === 'unsupported' ||
+    code === 'language-not-supported' ||
+    code === 'start-failed'
+  );
+}
+
+export function isCloudSttMarkedUnavailable(): boolean {
+  return cloudSttUnavailable;
+}
+
+export function markCloudSttUnavailable(): void {
+  cloudSttUnavailable = true;
+}
+
+export function resetCloudSttAvailability(): void {
+  cloudSttUnavailable = false;
+}
+
+function mapRecognitionError(raw: string): RecognitionErrorCode {
+  if (
+    raw === 'not-allowed' ||
+    raw === 'service-not-allowed' ||
+    raw === 'audio-capture' ||
+    raw === 'no-speech' ||
+    raw === 'network' ||
+    raw === 'language-not-supported' ||
+    raw === 'aborted'
+  ) {
+    return raw;
+  }
+  return 'unknown';
+}
+
 export function createSpanishRecognizer(callbacks: RecognizerCallbacks): RecognizerController {
   if (!isSpeechRecognitionSupported()) {
     return {
@@ -277,9 +328,33 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
-  rec.onstart = () => callbacks.onStart?.();
+  let started = false;
+  let delivered = false;
+  let hadError = false;
+  let userStopped = false;
+  let lastInterim = '';
+  let startTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearWatchdog = () => {
+    if (startTimer !== null) {
+      clearTimeout(startTimer);
+      startTimer = null;
+    }
+  };
+
+  const markStarted = () => {
+    clearWatchdog();
+    if (!started) {
+      started = true;
+      callbacks.onStart?.();
+    }
+  };
+
+  rec.onstart = markStarted;
+  rec.onaudiostart = markStarted;
 
   rec.onresult = (event: SpeechRecognitionEventLike) => {
+    markStarted();
     let interim = '';
     const finalAlternatives: string[] = [];
 
@@ -295,40 +370,71 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
       }
     }
 
-    if (interim.trim()) {
-      callbacks.onInterim?.(interim.trim());
+    const cleanInterim = interim.trim();
+    if (cleanInterim) {
+      lastInterim = cleanInterim;
+      callbacks.onInterim?.(cleanInterim);
     }
     if (finalAlternatives.length > 0) {
+      delivered = true;
       callbacks.onResult(finalAlternatives);
     }
   };
 
   rec.onerror = (event: SpeechRecognitionErrorEventLike) => {
-    const code = event.error;
-    if (code === 'not-allowed' || code === 'service-not-allowed') {
-      callbacks.onError?.('not-allowed');
-    } else if (code === 'no-speech') {
-      callbacks.onError?.('no-speech');
-    } else if (code === 'network') {
-      callbacks.onError?.('network');
-    } else if (code === 'aborted') {
-      callbacks.onError?.('aborted');
-    } else {
-      callbacks.onError?.('unknown');
+    clearWatchdog();
+    const mapped = mapRecognitionError(event.error || 'unknown');
+    if (mapped === 'aborted' && userStopped) {
+      return;
     }
+    hadError = true;
+    if (mapped === 'aborted' && !started && !userStopped) {
+      callbacks.onError?.('start-failed');
+      return;
+    }
+    callbacks.onError?.(mapped);
   };
 
-  rec.onend = () => callbacks.onEnd?.();
-
-  return {
+  const controller: RecognizerController = {
     start: () => {
+      stopSpeaking();
+      if (activeRecognizer && activeRecognizer !== controller) {
+        activeRecognizer.abort();
+      }
+      activeRecognizer = controller;
+
+      started = false;
+      delivered = false;
+      hadError = false;
+      userStopped = false;
+      lastInterim = '';
+      clearWatchdog();
+
+      startTimer = setTimeout(() => {
+        if (!started && !hadError && !userStopped) {
+          hadError = true;
+          try {
+            rec.abort();
+          } catch {
+            // ignore
+          }
+          if (activeRecognizer === controller) activeRecognizer = null;
+          callbacks.onError?.('start-failed');
+        }
+      }, 2500);
+
       try {
         rec.start();
       } catch {
-        callbacks.onError?.('unknown');
+        clearWatchdog();
+        if (activeRecognizer === controller) activeRecognizer = null;
+        hadError = true;
+        callbacks.onError?.('start-failed');
       }
     },
     stop: () => {
+      userStopped = true;
+      clearWatchdog();
       try {
         rec.stop();
       } catch {
@@ -336,6 +442,9 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
       }
     },
     abort: () => {
+      userStopped = true;
+      clearWatchdog();
+      if (activeRecognizer === controller) activeRecognizer = null;
       try {
         rec.abort();
       } catch {
@@ -343,4 +452,19 @@ export function createSpanishRecognizer(callbacks: RecognizerCallbacks): Recogni
       }
     },
   };
+
+  rec.onend = () => {
+    clearWatchdog();
+    if (activeRecognizer === controller) activeRecognizer = null;
+    if (!delivered && lastInterim.trim().length > 0) {
+      delivered = true;
+      callbacks.onResult([lastInterim.trim()]);
+    } else if (!started && !hadError && !delivered && !userStopped) {
+      hadError = true;
+      callbacks.onError?.('start-failed');
+    }
+    callbacks.onEnd?.();
+  };
+
+  return controller;
 }
