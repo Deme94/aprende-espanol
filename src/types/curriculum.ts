@@ -318,11 +318,44 @@ export interface TutorSessionRecord {
   lastPracticedAt: number;
 }
 
+export type DailySkillKey =
+  | 'lesson'
+  | 'listening'
+  | 'speaking'
+  | 'writing'
+  | 'reading'
+  | 'review'
+  | 'practice';
+
+export interface DailyActivityRecord {
+  lesson: number;
+  listening: number;
+  speaking: number;
+  writing: number;
+  reading: number;
+  review: number;
+  practice: number;
+  bonusClaimed?: boolean;
+}
+
+export type SkillExamSkill = 'listening' | 'speaking' | 'writing' | 'reading';
+
+export interface SkillExamRecord {
+  examId: string;
+  skill: SkillExamSkill;
+  level: CefrLevel;
+  bestScore: number;
+  passed: boolean;
+  attempts: number;
+  lastAttemptAt: number;
+}
+
 export interface UserSettings {
   uiMode: UiMode;
   speechRate: 0.7 | 1.0;
   preferredVoiceURI: string;
   dailyGoalXp: number;
+  dailyMinutes?: 15 | 30 | 45;
   audioEngine?: 'native' | 'browser';
   soundEffects?: boolean;
 }
@@ -332,6 +365,7 @@ export interface ProgressState {
   completedLessons: Record<string, LessonProgress>;
   xp: number;
   dailyXpByDate: Record<string, number>;
+  dailyActivityByDate?: Record<string, DailyActivityRecord>;
   streak: {
     current: number;
     longest: number;
@@ -341,6 +375,7 @@ export interface ProgressState {
   mistakes: Record<string, MistakeEntry>;
   starredVocabIds: string[];
   examResults: Partial<Record<CefrLevel, ExamAttemptRecord>>;
+  skillExamResults?: Record<string, SkillExamRecord>;
   tutorSessions: Record<string, TutorSessionRecord>;
   gameHighScores?: Record<string, number>;
   settings: UserSettings;

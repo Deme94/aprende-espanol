@@ -1,26 +1,31 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   CefrLevel,
+  DailySkillKey,
   ExamSectionScores,
   MistakeEntry,
   ProgressState,
+  SkillExamSkill,
   UserSettings,
   VocabItem,
 } from '../types/curriculum';
 import {
   addXp,
   applySrsReview,
+  claimDailyPlanBonus,
   createInitialProgress,
   exportProgressJson,
   getDisplayStreak,
   getTodayKey,
   importProgressJson,
   loadProgress,
+  logDailyActivity,
   recordExamResult,
   recordGameScore,
   recordLessonCompletion,
   recordLessonRoundCompletion,
   recordMistake,
+  recordSkillExamResult,
   resolveMistake,
   saveProgress,
   saveTutorSession,
@@ -54,6 +59,15 @@ interface ProgressContextValue {
     level: CefrLevel,
     result: { score: number; passed: boolean; sectionScores: ExamSectionScores }
   ) => number;
+  submitSkillExam: (record: {
+    examId: string;
+    skill: SkillExamSkill;
+    level: CefrLevel;
+    score: number;
+    passed: boolean;
+  }) => number;
+  logSkillActivity: (skill: DailySkillKey, amount?: number) => void;
+  claimDailyBonus: () => void;
   saveTutorValidation: (record: {
     unitId: string;
     checkedCriteria: Record<string, boolean>;
@@ -146,6 +160,29 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const submitSkillExam = useCallback(
+    (record: {
+      examId: string;
+      skill: SkillExamSkill;
+      level: CefrLevel;
+      score: number;
+      passed: boolean;
+    }) => {
+      const xpReward = record.passed ? 40 : 15;
+      setState((prev) => recordSkillExamResult(prev, record, xpReward));
+      return xpReward;
+    },
+    []
+  );
+
+  const logSkillActivity = useCallback((skill: DailySkillKey, amount = 1) => {
+    setState((prev) => logDailyActivity(prev, skill, amount));
+  }, []);
+
+  const claimDailyBonus = useCallback(() => {
+    setState((prev) => claimDailyPlanBonus(prev));
+  }, []);
+
   const saveTutorValidation = useCallback(
     (record: {
       unitId: string;
@@ -200,6 +237,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       addMistake,
       clearMistake,
       submitExamResult,
+      submitSkillExam,
+      logSkillActivity,
+      claimDailyBonus,
       saveTutorValidation,
       patchSettings,
       getExportJson,
@@ -221,6 +261,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       addMistake,
       clearMistake,
       submitExamResult,
+      submitSkillExam,
+      logSkillActivity,
+      claimDailyBonus,
       saveTutorValidation,
       patchSettings,
       getExportJson,

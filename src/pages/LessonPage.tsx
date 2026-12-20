@@ -31,7 +31,8 @@ type LessonTab = 'exercises' | 'vocab' | 'grammar' | 'dialogue' | 'speaking';
 export function LessonPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
-  const { state, completeLessonRound, toggleStar, seedLessonVocab } = useProgress();
+  const { state, completeLessonRound, toggleStar, seedLessonVocab, logSkillActivity } =
+    useProgress();
 
   const [tab, setTab] = useState<LessonTab>('exercises');
   const [activeRound, setActiveRound] = useState<1 | 2 | 3>(1);
@@ -84,6 +85,7 @@ export function LessonPage() {
       return;
     }
 
+    logSkillActivity('reading', 1);
     let idx = 0;
     const playNext = () => {
       if (idx >= lesson.dialogue.lines.length) {
@@ -588,6 +590,7 @@ export function LessonPage() {
               targetEs={item.es}
               targetZh={item.zh}
               phoneticTipZh={item.tip}
+              onResult={() => logSkillActivity('speaking', 1)}
             />
           ))}
           <Link

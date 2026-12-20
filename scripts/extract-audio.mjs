@@ -43,6 +43,7 @@ export { ALL_VOCAB_BANK_ITEMS } from '../src/data/vocabBank';
 export { TUTOR_SESSIONS } from '../src/data/tutorSessions';
 export { VERB_BANK } from '../src/data/conjugations';
 export { ERROR_DETECTIVE_ITEMS } from '../src/data/errorDetective';
+export { LISTENING_EXAMS, SPEAKING_EXAMS, WRITING_EXAMS } from '../src/data/skillExams';
 `
 );
 
@@ -138,6 +139,19 @@ try {
   // 7. Error detective corrected sentences
   for (const item of mod.ERROR_DETECTIVE_ITEMS) {
     add(item.correctedSentenceEs, 'es-ES-ElviraNeural');
+  }
+
+  // 8. Standalone skill exams (Listening scripts, Speaking targets, Writing sample answers)
+  mod.LISTENING_EXAMS.forEach((exam, idx) => {
+    add(exam.audioScriptEs, idx % 2 === 0 ? 'es-ES-ElviraNeural' : 'es-ES-AlvaroNeural');
+  });
+  for (const exam of mod.SPEAKING_EXAMS) {
+    for (const task of exam.tasks) {
+      add(task.targetEs, 'es-ES-ElviraNeural');
+    }
+  }
+  for (const exam of mod.WRITING_EXAMS) {
+    add(exam.sampleAnswerEs, 'es-ES-ElviraNeural');
   }
 
   const manifestList = [];

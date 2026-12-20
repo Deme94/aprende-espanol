@@ -16,13 +16,21 @@ import {
   Gamepad2,
   Star,
   Zap,
+  Gift,
+  CalendarCheck2,
+  Circle,
 } from 'lucide-react';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
+import { buildDailyPlan } from '../utils/dailyPlan';
+import { playFanfare } from '../utils/sfx';
 
 export function HomePage() {
-  const { state, todayXp, displayStreak, dueCardsCount } = useProgress();
+  const { state, todayXp, displayStreak, dueCardsCount, patchSettings, claimDailyBonus } =
+    useProgress();
   const [selectedCourseId, setSelectedCourseId] = useState<string>(COURSES[0].id);
+
+  const dailyPlan = useMemo(() => buildDailyPlan(state), [state]);
 
   const nextLesson = useMemo(() => {
     return ALL_LESSONS.find((l) => !state.completedLessons[l.id]) ?? ALL_LESSONS[0];
@@ -50,7 +58,7 @@ export function HomePage() {
               ¡Bienvenida! 从零基础到流畅说西语 <span className="text-[#D94E3B]">A0 → B1</span>
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-[#5B6470] sm:text-base">
-              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)：<strong>46 节系统课 · 23 个单元 · 880+ 词汇 · 23 次伴侣互动验收 · 4 套 DELE 模拟考</strong>，配备真人级西班牙原生神经网络配音（Elvira &amp; Álvaro）。
+              遵循欧洲语言框架 (MCER) 与西班牙本土习惯 (es-ES)：<strong>46 节系统课 · 23 个单元 · 880+ 词汇 · 23 次伴侣互动验收 · 36 套全技能考场</strong>，配备真人级西班牙原生神经网络配音（Elvira &amp; Álvaro）。
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -59,6 +67,13 @@ export function HomePage() {
               >
                 <span>{completedCount === 0 ? '开始第一课' : '继续学习'}: {nextLesson.titleZh}</span>
                 <ArrowRight size={17} />
+              </Link>
+              <Link
+                to="/exams"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[#C9D7EB] bg-[#EBF0F7] px-5 text-sm font-bold text-[#2A3F63] transition hover:border-[#3B527B]"
+              >
+                <Award size={17} className="text-[#3B527B]" />
+                <span>36套考试中心</span>
               </Link>
               <Link
                 to="/games"
@@ -134,6 +149,140 @@ export function HomePage() {
               </Link>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Daily Study Plan Widget */}
+      <section className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <CalendarCheck2 size={18} className="text-[#D94E3B]" />
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#1E242B]">
+                今日学习路线 · <span className="text-[#5B6470] text-sm sm:text-base font-bold">Plan de Hoy ({dailyPlan.currentLevel})</span>
+              </h2>
+            </div>
+            <p className="text-xs text-[#5B6470]">
+              听说读写互联计分：在课程、考试、游戏、复习或伴侣互动中完成任意对应练习，都会<strong>自动打勾</strong>！
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-[#E8E1D5] bg-[#FAF8F4] p-1">
+              {([15, 30, 45] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => patchSettings({ dailyMinutes: m })}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                    dailyPlan.minutes === m
+                      ? 'bg-[#1E242B] text-white shadow-2xs'
+                      : 'text-[#5B6470] hover:text-[#1E242B]'
+                  }`}
+                >
+                  {m} 分钟
+                </button>
+              ))}
+            </div>
+            {dailyPlan.nextTask && (
+              <Link
+                to={dailyPlan.nextTask.to}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D94E3B] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#B83B2A]"
+              >
+                <span>做下一项</span>
+                <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-[#5B6470]">
+              今日完成进度：{dailyPlan.completedCount} / {dailyPlan.totalCount} 项任务
+            </span>
+            <span className="text-[#2E7D5B]">{dailyPlan.percent}%</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F3EEE5]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#D94E3B] via-[#E09F3E] to-[#2E7D5B] transition-all duration-500"
+              style={{ width: `${dailyPlan.percent}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {dailyPlan.tasks.map((task, idx) => (
+            <Link
+              key={task.id}
+              to={task.to}
+              className={`group flex items-start gap-3 rounded-2xl border p-3.5 transition ${
+                task.completed
+                  ? 'border-[#C6E4D4] bg-[#F5FBF8] hover:border-[#2E7D5B]'
+                  : dailyPlan.nextTask?.id === task.id
+                    ? 'border-[#D94E3B] bg-[#FFF8F6] shadow-2xs hover:shadow-sm'
+                    : 'border-[#E8E1D5] bg-[#FAF8F4] hover:border-[#D94E3B]/40 hover:bg-white'
+              }`}
+            >
+              <div className="mt-0.5 shrink-0">
+                {task.completed ? (
+                  <CheckCircle2 size={18} className="text-[#2E7D5B]" />
+                ) : (
+                  <Circle
+                    size={18}
+                    className={
+                      dailyPlan.nextTask?.id === task.id ? 'text-[#D94E3B]' : 'text-[#C5BEB2]'
+                    }
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
+                    style={{ backgroundColor: task.bg, color: task.color }}
+                  >
+                    #{idx + 1} · {task.minutes} min
+                  </span>
+                  {task.completed && (
+                    <span className="text-[10px] font-bold text-[#2E7D5B]">
+                      已完成 ({task.countToday}x)
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm font-extrabold text-[#1E242B] truncate group-hover:text-[#B83B2A]">
+                  {task.titleZh}
+                </p>
+                <p className="text-[11px] text-[#5B6470] line-clamp-1">{task.subtitleZh}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6]/75 px-4 py-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#7D5310]">
+            <Gift size={16} className="text-[#C9821E]" />
+            <span>
+              {dailyPlan.bonusClaimed
+                ? '今日全满贯奖励已领取 (+60 XP)！明天继续加油 🎉'
+                : dailyPlan.allDone
+                  ? '太棒了！今日所有任务已全部完成，快领取 +60 XP 奖励！'
+                  : `完成今日全部 ${dailyPlan.totalCount} 项任务，可额外领取 +60 XP 奖励！`}
+            </span>
+          </div>
+          {dailyPlan.allDone && !dailyPlan.bonusClaimed && (
+            <button
+              type="button"
+              onClick={() => {
+                claimDailyBonus();
+                playFanfare(state.settings.soundEffects !== false);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#C9821E] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#9C6615] cursor-pointer active:scale-95"
+            >
+              <Sparkles size={14} />
+              <span>领取 +60 XP 奖励</span>
+            </button>
+          )}
         </div>
       </section>
 

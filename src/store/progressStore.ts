@@ -1,8 +1,11 @@
 import type {
   CefrLevel,
+  DailyActivityRecord,
+  DailySkillKey,
   ExamSectionScores,
   MistakeEntry,
   ProgressState,
+  SkillExamSkill,
   TutorSessionRecord,
   UserSettings,
   VocabItem,
@@ -30,9 +33,22 @@ export const DEFAULT_SETTINGS: UserSettings = {
   speechRate: 1.0,
   preferredVoiceURI: '',
   dailyGoalXp: 60,
+  dailyMinutes: 30,
   audioEngine: 'native',
   soundEffects: true,
 };
+
+export function createEmptyDailyActivity(): DailyActivityRecord {
+  return {
+    lesson: 0,
+    listening: 0,
+    speaking: 0,
+    writing: 0,
+    reading: 0,
+    review: 0,
+    practice: 0,
+  };
+}
 
 export function createInitialProgress(): ProgressState {
   return {
@@ -40,6 +56,7 @@ export function createInitialProgress(): ProgressState {
     completedLessons: {},
     xp: 0,
     dailyXpByDate: {},
+    dailyActivityByDate: {},
     streak: {
       current: 0,
       longest: 0,
@@ -49,6 +66,7 @@ export function createInitialProgress(): ProgressState {
     mistakes: {},
     starredVocabIds: [],
     examResults: {},
+    skillExamResults: {},
     tutorSessions: {},
     gameHighScores: {},
     settings: { ...DEFAULT_SETTINGS },
@@ -101,6 +119,12 @@ export function validateProgress(raw: unknown): ProgressState | null {
       typeof settingsObj.dailyGoalXp === 'number' && settingsObj.dailyGoalXp > 0
         ? settingsObj.dailyGoalXp
         : DEFAULT_SETTINGS.dailyGoalXp,
+    dailyMinutes:
+      settingsObj.dailyMinutes === 15 ||
+      settingsObj.dailyMinutes === 30 ||
+      settingsObj.dailyMinutes === 45
+        ? settingsObj.dailyMinutes
+        : DEFAULT_SETTINGS.dailyMinutes,
     audioEngine: settingsObj.audioEngine === 'browser' ? 'browser' : 'native',
     soundEffects: settingsObj.soundEffects !== false,
   };
@@ -110,6 +134,10 @@ export function validateProgress(raw: unknown): ProgressState | null {
     completedLessons: obj.completedLessons as ProgressState['completedLessons'],
     xp: Math.max(0, Math.round(obj.xp)),
     dailyXpByDate: obj.dailyXpByDate as ProgressState['dailyXpByDate'],
+    dailyActivityByDate:
+      obj.dailyActivityByDate && typeof obj.dailyActivityByDate === 'object'
+        ? (obj.dailyActivityByDate as ProgressState['dailyActivityByDate'])
+        : {},
     streak: obj.streak as ProgressState['streak'],
     srsCards: obj.srsCards as ProgressState['srsCards'],
     mistakes: obj.mistakes as ProgressState['mistakes'],
@@ -119,6 +147,10 @@ export function validateProgress(raw: unknown): ProgressState | null {
     examResults:
       obj.examResults && typeof obj.examResults === 'object'
         ? (obj.examResults as ProgressState['examResults'])
+        : {},
+    skillExamResults:
+      obj.skillExamResults && typeof obj.skillExamResults === 'object'
+        ? (obj.skillExamResults as ProgressState['skillExamResults'])
         : {},
     tutorSessions:
       obj.tutorSessions && typeof obj.tutorSessions === 'object'
@@ -160,6 +192,51 @@ export function addXp(state: ProgressState, amount: number, today = getTodayKey(
   };
 }
 
+export function logDailyActivity(
+  state: ProgressState,
+  skill: DailySkillKey,
+  amount = 1,
+  today = getTodayKey()
+): ProgressState {
+  if (amount <= 0) return state;
+  const map = state.dailyActivityByDate ?? {};
+  const existing = map[today] ?? createEmptyDailyActivity();
+  return {
+    ...state,
+    dailyActivityByDate: {
+      ...map,
+      [today]: {
+        ...createEmptyDailyActivity(),
+        ...existing,
+        [skill]: (existing[skill] ?? 0) + amount,
+      },
+    },
+  };
+}
+
+export function claimDailyPlanBonus(
+  state: ProgressState,
+  today = getTodayKey()
+): ProgressState {
+  const map = state.dailyActivityByDate ?? {};
+  const existing = map[today] ?? createEmptyDailyActivity();
+  if (existing.bonusClaimed) return state;
+  const withXp = addXp(state, 60, today);
+  const nextMap = withXp.dailyActivityByDate ?? {};
+  const nextExisting = nextMap[today] ?? createEmptyDailyActivity();
+  return {
+    ...withXp,
+    dailyActivityByDate: {
+      ...nextMap,
+      [today]: {
+        ...createEmptyDailyActivity(),
+        ...nextExisting,
+        bonusClaimed: true,
+      },
+    },
+  };
+}
+
 export function recordLessonCompletion(
   state: ProgressState,
   lessonId: string,
@@ -169,7 +246,7 @@ export function recordLessonCompletion(
   today = getTodayKey()
 ): ProgressState {
   const prev = state.completedLessons[lessonId];
-  const updated = addXp(state, xpReward, today);
+  const updated = logDailyActivity(addXp(state, xpReward, today), 'lesson', 1, today);
   return {
     ...updated,
     completedLessons: {
@@ -203,7 +280,14 @@ export function recordLessonRoundCompletion(
     : prevRounds;
   const prevMastery = prev?.masteryLevel ?? 0;
   const computedMastery = Math.min(3, Math.max(prevMastery, nextRounds.length)) as 0 | 1 | 2 | 3;
-  const updated = addXp(state, xpReward, today);
+  let updated = logDailyActivity(addXp(state, xpReward, today), 'lesson', 1, today);
+  if (round === 1) {
+    updated = logDailyActivity(updated, 'listening', 1, today);
+  }
+  if (round === 3) {
+    updated = logDailyActivity(updated, 'writing', 1, today);
+    updated = logDailyActivity(updated, 'speaking', 1, today);
+  }
   return {
     ...updated,
     completedLessons: {
@@ -228,7 +312,13 @@ export function recordGameScore(
   today = getTodayKey()
 ): ProgressState {
   const prevBest = state.gameHighScores?.[gameId] ?? 0;
-  const withXp = addXp(state, xpReward, today);
+  let withXp = logDailyActivity(addXp(state, xpReward, today), 'review', 1, today);
+  if (gameId.startsWith('ear-')) {
+    withXp = logDailyActivity(withXp, 'listening', 1, today);
+  }
+  if (gameId.startsWith('cloze-') || gameId.startsWith('detective-')) {
+    withXp = logDailyActivity(withXp, 'writing', 1, today);
+  }
   return {
     ...withXp,
     gameHighScores: {
@@ -273,7 +363,7 @@ export function applySrsReview(
   if (!card) return state;
   const updatedCard = reviewSrsCard(card, quality, now);
   const xpGain = quality >= 3 ? 5 : 2;
-  const withXp = addXp(state, xpGain, today);
+  const withXp = logDailyActivity(addXp(state, xpGain, today), 'review', 1, today);
   return {
     ...withXp,
     srsCards: {
@@ -352,7 +442,10 @@ export function recordExamResult(
 ): ProgressState {
   const prev = state.examResults[level];
   const xpReward = result.passed ? 100 : 35;
-  const withXp = addXp(state, xpReward, today);
+  let withXp = addXp(state, xpReward, today);
+  withXp = logDailyActivity(withXp, 'reading', 1, today);
+  withXp = logDailyActivity(withXp, 'listening', 1, today);
+  withXp = logDailyActivity(withXp, 'writing', 1, today);
   return {
     ...withXp,
     examResults: {
@@ -365,6 +458,39 @@ export function recordExamResult(
         attempts: prev ? prev.attempts + 1 : 1,
         lastAttemptAt: now,
         sectionScores: result.sectionScores,
+      },
+    },
+  };
+}
+
+export function recordSkillExamResult(
+  state: ProgressState,
+  record: {
+    examId: string;
+    skill: SkillExamSkill;
+    level: CefrLevel;
+    score: number;
+    passed: boolean;
+  },
+  xpReward: number,
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const prevMap = state.skillExamResults ?? {};
+  const prev = prevMap[record.examId];
+  const withXp = logDailyActivity(addXp(state, xpReward, today), record.skill, 1, today);
+  return {
+    ...withXp,
+    skillExamResults: {
+      ...prevMap,
+      [record.examId]: {
+        examId: record.examId,
+        skill: record.skill,
+        level: record.level,
+        bestScore: prev ? Math.max(prev.bestScore, record.score) : record.score,
+        passed: Boolean(prev?.passed || record.passed),
+        attempts: prev ? prev.attempts + 1 : 1,
+        lastAttemptAt: now,
       },
     },
   };
@@ -383,7 +509,11 @@ export function saveTutorSession(
 ): ProgressState {
   const prev = state.tutorSessions[record.unitId];
   const isNewValidation = record.validated && !prev?.validated;
-  const withXp = record.validated ? addXp(state, isNewValidation ? 50 : 15, today) : state;
+  let withXp = record.validated ? addXp(state, isNewValidation ? 50 : 15, today) : state;
+  if (record.validated) {
+    withXp = logDailyActivity(withXp, 'speaking', 1, today);
+    withXp = logDailyActivity(withXp, 'practice', 1, today);
+  }
   const nextEntry: TutorSessionRecord = {
     unitId: record.unitId,
     checkedCriteria: record.checkedCriteria,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Layers, AudioWaveform, Table2, BarChart3, Flame, Sparkles, Snail, Users, Gamepad2, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Layers, Table2, BarChart3, Flame, Sparkles, Snail, Users, Gamepad2, Volume2, VolumeX, Award } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import type { UiMode } from '../types/curriculum';
 
@@ -15,10 +15,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { to: '/', labelEs: 'Cursos', labelZh: '课程', icon: BookOpen, badge: 0, showMobile: true },
+    { to: '/exams', labelEs: 'Exámenes', labelZh: '考试', icon: Award, badge: 0, showMobile: true },
     { to: '/games', labelEs: 'Juegos', labelZh: '闯关', icon: Gamepad2, badge: 0, showMobile: true },
     { to: '/tutor', labelEs: 'Con Profe', labelZh: '互动', icon: Users, badge: 0, showMobile: true },
     { to: '/review', labelEs: 'Repaso', labelZh: '复习', icon: Layers, badge: dueCardsCount, showMobile: true },
-    { to: '/phonetics', labelEs: 'Fonética', labelZh: '发音', icon: AudioWaveform, badge: 0, showMobile: true },
     { to: '/conjugation', labelEs: 'Verbos', labelZh: '变位', icon: Table2, badge: 0, showMobile: false },
     { to: '/progress', labelEs: 'Progreso', labelZh: '进度', icon: BarChart3, badge: 0, showMobile: true },
   ];
@@ -54,7 +54,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
-                  `relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  `relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-[#D94E3B] text-white shadow-xs'
                       : 'text-[#5B6470] hover:bg-[#F3EEE5] hover:text-[#1E242B]'

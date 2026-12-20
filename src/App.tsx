@@ -9,6 +9,7 @@ import { ConjugationPage } from './pages/ConjugationPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { TutorPage } from './pages/TutorPage';
 import { ExamPage } from './pages/ExamPage';
+import { ExamHubPage } from './pages/ExamHubPage';
 import { VocabBankPage } from './pages/VocabBankPage';
 import { GamesPage } from './pages/GamesPage';
 import { PracticePage } from './pages/PracticePage';
@@ -24,6 +25,7 @@ export function App() {
             <Route path="/tutor" element={<TutorPage />} />
             <Route path="/tutor/:unitId" element={<TutorPage />} />
             <Route path="/exam/:level" element={<ExamPage />} />
+            <Route path="/exams" element={<ExamHubPage />} />
             <Route path="/vocab" element={<VocabBankPage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="/practice/:level" element={<PracticePage />} />

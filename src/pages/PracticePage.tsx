@@ -11,7 +11,7 @@ export function PracticePage() {
   const safeLevel = (
     level === 'A0' || level === 'A1' || level === 'A2' || level === 'B1' ? level : 'A0'
   ) as CefrLevel;
-  const { state, awardXp } = useProgress();
+  const { state, awardXp, logSkillActivity } = useProgress();
   const [sessionNum, setSessionNum] = useState(1);
 
   const exercises = useMemo(
@@ -60,6 +60,7 @@ export function PracticePage() {
         requireMasteryScore={80}
         onComplete={(score) => {
           awardXp(score >= 80 ? 50 : 25);
+          logSkillActivity('practice', 1);
         }}
         onNextRound={() => setSessionNum((n) => n + 1)}
         nextRoundLabel="再来一组全新 15 题"
