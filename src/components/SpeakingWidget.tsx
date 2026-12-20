@@ -11,7 +11,7 @@ import {
 import { evaluateSpokenSpanish, type SpokenEvaluationResult } from '../utils/textMatch';
 import { SpeakButton } from './SpeakButton';
 
-type MicPhase = 'idle' | 'starting' | 'listening';
+type MicPhase = 'idle' | 'starting' | 'listening' | 'processing';
 
 const PERM_RETRY_CODES = new Set<RecognitionErrorCode>([
   'not-allowed',
@@ -68,8 +68,8 @@ export function SpeakingWidget({
     if (code === 'audio-capture') {
       return '未检测到可用麦克风，或麦克风正被其他应用占用。';
     }
-    if (code === 'no-speech') {
-      return '没有检测到声音，请靠近麦克风重试一次。';
+    if (code === 'no-speech' || code === 'no-match') {
+      return '未识别到西班牙语（es-ES）语音。请靠近麦克风清晰朗读；若离线使用，请确认已在系统语音输入中下载西班牙语离线包。';
     }
     if (code === 'network') {
       return '语音识别服务暂时无法连接（需要网络并使用 Chrome 或 Safari）。';
@@ -111,7 +111,9 @@ export function SpeakingWidget({
         setErrorMsg(formatErrorMessage(code, raw));
       },
       onEnd: () => {
-        setPhase((prev) => (prev === 'listening' || prev === 'starting' ? 'idle' : prev));
+        setPhase((prev) =>
+          prev === 'listening' || prev === 'starting' || prev === 'processing' ? 'idle' : prev
+        );
       },
     });
 
@@ -120,8 +122,15 @@ export function SpeakingWidget({
   };
 
   const stopRecording = () => {
-    controllerRef.current?.stop();
-    setPhase('idle');
+    if (phase === 'listening') {
+      setPhase('processing');
+      controllerRef.current?.stop();
+      return;
+    }
+    if (phase === 'starting') {
+      controllerRef.current?.abort();
+      setPhase('idle');
+    }
   };
 
   const handleCheckPermission = async () => {
@@ -170,17 +179,25 @@ export function SpeakingWidget({
         {supported ? (
           <button
             type="button"
+            disabled={phase === 'processing'}
             onClick={isActive ? stopRecording : startRecording}
-            className={`inline-flex h-12 items-center gap-2.5 rounded-full px-6 text-sm font-semibold text-white transition cursor-pointer ${
-              isActive
+            className={`inline-flex h-12 items-center gap-2.5 rounded-full px-6 text-sm font-semibold text-white transition cursor-pointer disabled:cursor-wait disabled:opacity-80 ${
+              phase === 'listening'
                 ? 'bg-[#B83B2A] animate-pulse-ring'
-                : 'bg-[#D94E3B] hover:bg-[#B83B2A] shadow-sm active:scale-95'
+                : phase === 'starting' || phase === 'processing'
+                  ? 'bg-[#B83B2A]'
+                  : 'bg-[#D94E3B] hover:bg-[#B83B2A] shadow-sm active:scale-95'
             }`}
           >
             {phase === 'starting' ? (
               <>
                 <Loader2 size={17} className="animate-spin" />
                 <span>正在启动麦克风…</span>
+              </>
+            ) : phase === 'processing' ? (
+              <>
+                <Loader2 size={17} className="animate-spin" />
+                <span>正在评分…</span>
               </>
             ) : phase === 'listening' ? (
               <>
@@ -236,12 +253,14 @@ export function SpeakingWidget({
         )}
       </div>
 
-      {(phase === 'starting' || phase === 'listening') && (
+      {(phase === 'starting' || phase === 'listening' || phase === 'processing') && (
         <div className="mt-3 rounded-xl border border-[#C9D7EB] bg-[#F4F7FC] px-3.5 py-2.5 text-xs font-bold text-[#2A3F63]">
           <p>
             {phase === 'starting'
               ? '🎙️ 正在启动麦克风…如弹出权限提示请点击允许。'
-              : '🎙️ 正在聆听…请靠近麦克风清晰朗读'}
+              : phase === 'processing'
+                ? '⏳ 正在评分…'
+                : '🎙️ 正在聆听…请靠近麦克风清晰朗读'}
           </p>
           {interim && (
             <p className="mt-1 text-sm italic text-[#1E242B]">“{interim}…”</p>

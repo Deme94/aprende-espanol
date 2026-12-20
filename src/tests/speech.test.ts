@@ -16,6 +16,7 @@ class MockSpeechRecognition {
   onstart: (() => void) | null = null;
   onaudiostart: (() => void) | null = null;
   onspeechstart: (() => void) | null = null;
+  onnomatch: (() => void) | null = null;
   onresult: ((ev: unknown) => void) | null = null;
   onerror: ((ev: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
@@ -164,5 +165,56 @@ describe('speech voice ranking and recognition lifecycle', () => {
 
     expect(errors).toEqual(['insecure-context']);
     expect(MockSpeechRecognition.instances[0].started).toBe(0);
+  });
+
+  it('reports no-speech when onend fires after onstart with no transcript', () => {
+    const errors: RecognitionErrorCode[] = [];
+    const r = createSpanishRecognizer({
+      onResult: () => {},
+      onError: (code) => errors.push(code),
+    });
+
+    r.start();
+    const inst = MockSpeechRecognition.instances[0];
+    inst.onstart?.();
+    inst.onend?.();
+
+    expect(errors).toEqual(['no-speech']);
+  });
+
+  it('reports no-match when onnomatch fires before onend', () => {
+    const errors: RecognitionErrorCode[] = [];
+    const r = createSpanishRecognizer({
+      onResult: () => {},
+      onError: (code) => errors.push(code),
+    });
+
+    r.start();
+    const inst = MockSpeechRecognition.instances[0];
+    inst.onstart?.();
+    inst.onnomatch?.();
+    inst.onend?.();
+
+    expect(errors).toEqual(['no-match']);
+  });
+
+  it('combines multi-segment final results cleanly without dropping earlier clauses', () => {
+    const results: string[][] = [];
+    const r = createSpanishRecognizer({
+      onResult: (alts) => results.push(alts),
+    });
+
+    r.start();
+    const inst = MockSpeechRecognition.instances[0];
+    inst.onresult?.({
+      resultIndex: 1,
+      results: {
+        length: 2,
+        0: { isFinal: true, length: 1, 0: { transcript: 'Hola' } },
+        1: { isFinal: true, length: 1, 0: { transcript: 'buenos días' } },
+      },
+    });
+
+    expect(results).toEqual([['Hola buenos días']]);
   });
 });
