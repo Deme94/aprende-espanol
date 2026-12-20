@@ -15,6 +15,7 @@ import {
   recordLessonRoundCompletion,
   recordSkillExamResult,
   saveTutorSession,
+  toggleSkipDailyTask,
   updateSettings,
   validateProgress,
 } from '../store/progressStore';
@@ -240,5 +241,37 @@ describe('daily study plan & interconnected activity tracking', () => {
     // Lesson is still same (masteryLevel=1 so nextLesson moves to l2) -> verify valid round link
     const plan3 = buildDailyPlan(state, TODAY);
     expect(plan3.tasks.find((t) => t.id === 'lesson')!.to).toMatch(/round=[123]&daily=1/);
+  });
+
+  it('supports skipping daily tasks, blocks 100%-skip bonus abuse, and auto-unskips on completion', () => {
+    let state = updateSettings(createInitialProgress(), { dailyMinutes: 15 });
+
+    // Skip speaking -> nextTask skips speaking, skippedCount is 1
+    state = toggleSkipDailyTask(state, 'speaking', TODAY);
+    let plan = buildDailyPlan(state, TODAY);
+    expect(plan.tasks.find((t) => t.id === 'speaking')?.skipped).toBe(true);
+    expect(plan.skippedCount).toBe(1);
+
+    // Skipping all 3 tasks with 0 completed must NOT grant allDone
+    state = toggleSkipDailyTask(state, 'lesson', TODAY);
+    state = toggleSkipDailyTask(state, 'listening', TODAY);
+    plan = buildDailyPlan(state, TODAY);
+    expect(plan.resolvedCount).toBe(3);
+    expect(plan.completedCount).toBe(0);
+    expect(plan.allDone).toBe(false);
+
+    // Complete lesson -> auto-unskips lesson, completedCount=1, resolvedCount=3 -> allDone is true!
+    state = logDailyActivity(state, 'lesson', 1, TODAY);
+    plan = buildDailyPlan(state, TODAY);
+    expect(plan.tasks.find((t) => t.id === 'lesson')?.completed).toBe(true);
+    expect(plan.tasks.find((t) => t.id === 'lesson')?.skipped).toBe(false);
+    expect(plan.completedCount).toBe(1);
+    expect(plan.allDone).toBe(true);
+
+    // Doing speaking later also auto-unskips speaking
+    state = logDailyActivity(state, 'speaking', 1, TODAY);
+    plan = buildDailyPlan(state, TODAY);
+    expect(plan.tasks.find((t) => t.id === 'speaking')?.completed).toBe(true);
+    expect(plan.tasks.find((t) => t.id === 'speaking')?.skipped).toBe(false);
   });
 });

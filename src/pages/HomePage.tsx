@@ -19,6 +19,8 @@ import {
   Gift,
   CalendarCheck2,
   Circle,
+  SkipForward,
+  RotateCcw,
 } from 'lucide-react';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -27,8 +29,15 @@ import { playFanfare } from '../utils/sfx';
 import { getLatestResumeTarget } from '../utils/sessionDraft';
 
 export function HomePage() {
-  const { state, todayXp, displayStreak, dueCardsCount, patchSettings, claimDailyBonus } =
-    useProgress();
+  const {
+    state,
+    todayXp,
+    displayStreak,
+    dueCardsCount,
+    patchSettings,
+    claimDailyBonus,
+    toggleSkipTask,
+  } = useProgress();
   const [selectedCourseId, setSelectedCourseId] = useState<string>(COURSES[0].id);
 
   const dailyPlan = useMemo(() => buildDailyPlan(state), [state]);
@@ -165,7 +174,7 @@ export function HomePage() {
               </h2>
             </div>
             <p className="text-xs text-[#5B6470]">
-              听说读写互联计分：在课程、考试、游戏、复习或伴侣互动中完成任意对应练习，都会<strong>自动打勾</strong>！
+              听说读写互联计分，所有任务与伴侣互动均可随时自由跳过或切换，绝不强制锁定。
             </p>
           </div>
 
@@ -192,9 +201,9 @@ export function HomePage() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D94E3B] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#B83B2A]"
               >
                 <span>
-                  {dailyPlan.completedCount === 0
+                  {dailyPlan.resolvedCount === 0
                     ? `开始今日 ${dailyPlan.minutes} 分钟路线`
-                    : `继续今日路线 (${dailyPlan.completedCount + 1}/${dailyPlan.totalCount})`}
+                    : `继续今日路线 (${dailyPlan.resolvedCount + 1}/${dailyPlan.totalCount})`}
                 </span>
                 <ArrowRight size={14} />
               </Link>
@@ -225,7 +234,9 @@ export function HomePage() {
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-[#5B6470]">
-              今日完成进度：{dailyPlan.completedCount} / {dailyPlan.totalCount} 项任务
+              {dailyPlan.skippedCount > 0
+                ? `已完成 ${dailyPlan.completedCount} 项 · 已跳过 ${dailyPlan.skippedCount} 项 / 共 ${dailyPlan.totalCount} 项`
+                : `今日完成进度：${dailyPlan.completedCount} / ${dailyPlan.totalCount} 项任务`}
             </span>
             <span className="text-[#2E7D5B]">{dailyPlan.percent}%</span>
           </div>
@@ -239,49 +250,83 @@ export function HomePage() {
 
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {dailyPlan.tasks.map((task, idx) => (
-            <Link
+            <div
               key={task.id}
-              to={task.to}
-              className={`group flex items-start gap-3 rounded-2xl border p-3.5 transition ${
+              className={`group flex flex-col justify-between gap-2 rounded-2xl border p-3.5 transition ${
                 task.completed
                   ? 'border-[#C6E4D4] bg-[#F5FBF8] hover:border-[#2E7D5B]'
-                  : dailyPlan.nextTask?.id === task.id
-                    ? 'border-[#D94E3B] bg-[#FFF8F6] shadow-2xs hover:shadow-sm'
-                    : 'border-[#E8E1D5] bg-[#FAF8F4] hover:border-[#D94E3B]/40 hover:bg-white'
+                  : task.skipped
+                    ? 'border-dashed border-[#D6CCBA] bg-[#FAF8F4]/70 opacity-80'
+                    : dailyPlan.nextTask?.id === task.id
+                      ? 'border-[#D94E3B] bg-[#FFF8F6] shadow-2xs hover:shadow-sm'
+                      : 'border-[#E8E1D5] bg-[#FAF8F4] hover:border-[#D94E3B]/40 hover:bg-white'
               }`}
             >
-              <div className="mt-0.5 shrink-0">
-                {task.completed ? (
-                  <CheckCircle2 size={18} className="text-[#2E7D5B]" />
-                ) : (
-                  <Circle
-                    size={18}
-                    className={
-                      dailyPlan.nextTask?.id === task.id ? 'text-[#D94E3B]' : 'text-[#C5BEB2]'
-                    }
-                  />
-                )}
-              </div>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
-                    style={{ backgroundColor: task.bg, color: task.color }}
-                  >
-                    #{idx + 1} · {task.minutes} min
-                  </span>
-                  {task.completed && (
-                    <span className="text-[10px] font-bold text-[#2E7D5B]">
-                      已完成 ({task.countToday}x)
-                    </span>
+              <Link to={task.to} className="flex items-start gap-3">
+                <div className="mt-0.5 shrink-0">
+                  {task.completed ? (
+                    <CheckCircle2 size={18} className="text-[#2E7D5B]" />
+                  ) : task.skipped ? (
+                    <SkipForward size={18} className="text-[#8A929E]" />
+                  ) : (
+                    <Circle
+                      size={18}
+                      className={
+                        dailyPlan.nextTask?.id === task.id ? 'text-[#D94E3B]' : 'text-[#C5BEB2]'
+                      }
+                    />
                   )}
                 </div>
-                <p className="text-xs sm:text-sm font-extrabold text-[#1E242B] truncate group-hover:text-[#B83B2A]">
-                  {task.titleZh}
-                </p>
-                <p className="text-[11px] text-[#5B6470] line-clamp-1">{task.subtitleZh}</p>
-              </div>
-            </Link>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
+                      style={{ backgroundColor: task.bg, color: task.color }}
+                    >
+                      #{idx + 1} · {task.minutes} min
+                    </span>
+                    {task.completed && (
+                      <span className="text-[10px] font-bold text-[#2E7D5B]">
+                        已完成 ({task.countToday}x)
+                      </span>
+                    )}
+                    {task.skipped && (
+                      <span className="text-[10px] font-bold text-[#8A929E]">今日已跳过</span>
+                    )}
+                  </div>
+                  <p
+                    className={`text-xs sm:text-sm font-extrabold truncate group-hover:text-[#B83B2A] ${
+                      task.skipped ? 'text-[#737C88] line-through' : 'text-[#1E242B]'
+                    }`}
+                  >
+                    {task.titleZh}
+                  </p>
+                  <p className="text-[11px] text-[#5B6470] line-clamp-1">{task.subtitleZh}</p>
+                </div>
+              </Link>
+
+              {!task.completed && (
+                <div className="flex justify-end border-t border-black/5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleSkipTask(task.id)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#737C88] hover:bg-white hover:text-[#1E242B] cursor-pointer"
+                  >
+                    {task.skipped ? (
+                      <>
+                        <RotateCcw size={11} />
+                        <span>恢复任务</span>
+                      </>
+                    ) : (
+                      <>
+                        <SkipForward size={11} />
+                        <span>今日跳过</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
           ))}
         </div>
 

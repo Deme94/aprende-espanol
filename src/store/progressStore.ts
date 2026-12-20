@@ -201,6 +201,7 @@ export function logDailyActivity(
   if (amount <= 0) return state;
   const map = state.dailyActivityByDate ?? {};
   const existing = map[today] ?? createEmptyDailyActivity();
+  const nextSkipped = (existing.skippedTasks ?? []).filter((k) => k !== skill);
   return {
     ...state,
     dailyActivityByDate: {
@@ -209,6 +210,32 @@ export function logDailyActivity(
         ...createEmptyDailyActivity(),
         ...existing,
         [skill]: (existing[skill] ?? 0) + amount,
+        skippedTasks: nextSkipped,
+      },
+    },
+  };
+}
+
+export function toggleSkipDailyTask(
+  state: ProgressState,
+  skill: DailySkillKey,
+  today = getTodayKey()
+): ProgressState {
+  const map = state.dailyActivityByDate ?? {};
+  const existing = map[today] ?? createEmptyDailyActivity();
+  const currentSkipped = existing.skippedTasks ?? [];
+  const exists = currentSkipped.includes(skill);
+  const nextSkipped = exists
+    ? currentSkipped.filter((k) => k !== skill)
+    : [...currentSkipped, skill];
+  return {
+    ...state,
+    dailyActivityByDate: {
+      ...map,
+      [today]: {
+        ...createEmptyDailyActivity(),
+        ...existing,
+        skippedTasks: nextSkipped,
       },
     },
   };

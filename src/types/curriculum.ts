@@ -336,6 +336,7 @@ export interface DailyActivityRecord {
   review: number;
   practice: number;
   bonusClaimed?: boolean;
+  skippedTasks?: DailySkillKey[];
 }
 
 export type SkillExamSkill = 'listening' | 'speaking' | 'writing' | 'reading';

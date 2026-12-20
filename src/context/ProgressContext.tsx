@@ -29,6 +29,7 @@ import {
   resolveMistake,
   saveProgress,
   saveTutorSession,
+  toggleSkipDailyTask,
   toggleStarVocab,
   updateSettings,
   upsertSrsCardsFromLesson,
@@ -67,6 +68,7 @@ interface ProgressContextValue {
     passed: boolean;
   }) => number;
   logSkillActivity: (skill: DailySkillKey, amount?: number) => void;
+  toggleSkipTask: (skill: DailySkillKey) => void;
   claimDailyBonus: () => void;
   saveTutorValidation: (record: {
     unitId: string;
@@ -179,6 +181,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => logDailyActivity(prev, skill, amount));
   }, []);
 
+  const toggleSkipTask = useCallback((skill: DailySkillKey) => {
+    setState((prev) => toggleSkipDailyTask(prev, skill));
+  }, []);
+
   const claimDailyBonus = useCallback(() => {
     setState((prev) => claimDailyPlanBonus(prev));
   }, []);
@@ -239,6 +245,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       submitExamResult,
       submitSkillExam,
       logSkillActivity,
+      toggleSkipTask,
       claimDailyBonus,
       saveTutorValidation,
       patchSettings,
@@ -263,6 +270,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       submitExamResult,
       submitSkillExam,
       logSkillActivity,
+      toggleSkipTask,
       claimDailyBonus,
       saveTutorValidation,
       patchSettings,

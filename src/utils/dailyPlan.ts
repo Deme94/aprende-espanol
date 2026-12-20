@@ -18,6 +18,7 @@ export interface DailyPlanTask {
   minutes: number;
   to: string;
   completed: boolean;
+  skipped: boolean;
   countToday: number;
   color: string;
   bg: string;
@@ -31,6 +32,8 @@ export interface DailyPlanSummary {
   nextLessonRound: 1 | 2 | 3;
   tasks: DailyPlanTask[];
   completedCount: number;
+  skippedCount: number;
+  resolvedCount: number;
   totalCount: number;
   percent: number;
   allDone: boolean;
@@ -84,6 +87,7 @@ export function buildDailyPlan(
 
   const currentLevel: CefrLevel = nextLesson.level;
   const activity = state.dailyActivityByDate?.[today];
+  const skippedSet = new Set<DailySkillKey>(activity?.skippedTasks ?? []);
   const dueCount = Object.values(state.srsCards).filter((c) => isCardDue(c)).length;
 
   const nextListening = pickNextSkillExam(
@@ -129,6 +133,7 @@ export function buildDailyPlan(
       minutes: 6,
       to: `/lesson/${nextLesson.id}?round=${nextLessonRound}&daily=1`,
       completed: lessonCount > 0,
+      skipped: lessonCount === 0 && skippedSet.has('lesson'),
       countToday: lessonCount,
       color: '#D94E3B',
       bg: '#FCECE9',
@@ -142,6 +147,7 @@ export function buildDailyPlan(
       minutes: 5,
       to: `/exams?skill=listening&level=${currentLevel}&exam=${nextListening.id}&daily=1`,
       completed: listeningCount > 0,
+      skipped: listeningCount === 0 && skippedSet.has('listening'),
       countToday: listeningCount,
       color: '#3B527B',
       bg: '#EBF0F7',
@@ -155,6 +161,7 @@ export function buildDailyPlan(
       minutes: 4,
       to: `/exams?skill=speaking&level=${currentLevel}&exam=${nextSpeaking.id}&daily=1`,
       completed: speakingCount > 0,
+      skipped: speakingCount === 0 && skippedSet.has('speaking'),
       countToday: speakingCount,
       color: '#2E7D5B',
       bg: '#E7F4EE',
@@ -168,6 +175,7 @@ export function buildDailyPlan(
       minutes: 8,
       to: `/exams?skill=writing&level=${currentLevel}&exam=${nextWriting.id}&daily=1`,
       completed: writingCount > 0,
+      skipped: writingCount === 0 && skippedSet.has('writing'),
       countToday: writingCount,
       color: '#9C6615',
       bg: '#FDF5E6',
@@ -181,6 +189,7 @@ export function buildDailyPlan(
       minutes: 7,
       to: dueCount > 0 ? '/review?daily=1' : `/games?game=match&level=${currentLevel}&daily=1`,
       completed: reviewCount > 0,
+      skipped: reviewCount === 0 && skippedSet.has('review'),
       countToday: reviewCount,
       color: '#7C4D8B',
       bg: '#F4EEF7',
@@ -194,6 +203,7 @@ export function buildDailyPlan(
       minutes: 8,
       to: `/exams?skill=reading&level=${currentLevel}&exam=${nextReading.id}&daily=1`,
       completed: readingCount > 0,
+      skipped: readingCount === 0 && skippedSet.has('reading'),
       countToday: readingCount,
       color: '#1E607A',
       bg: '#E8F3F7',
@@ -207,6 +217,7 @@ export function buildDailyPlan(
       minutes: 7,
       to: `/practice/${currentLevel}?daily=1`,
       completed: practiceCount > 0,
+      skipped: practiceCount === 0 && skippedSet.has('practice'),
       countToday: practiceCount,
       color: '#B83B2A',
       bg: '#FCECE9',
@@ -222,11 +233,13 @@ export function buildDailyPlan(
 
   const tasks = orderedKeys.map((k) => taskPool[k]);
   const completedCount = tasks.filter((t) => t.completed).length;
+  const skippedCount = tasks.filter((t) => t.skipped).length;
+  const resolvedCount = completedCount + skippedCount;
   const totalCount = tasks.length;
-  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  const allDone = totalCount > 0 && completedCount === totalCount;
+  const percent = totalCount > 0 ? Math.round((resolvedCount / totalCount) * 100) : 0;
+  const allDone = totalCount > 0 && resolvedCount === totalCount && completedCount >= 1;
   const bonusClaimed = Boolean(activity?.bonusClaimed);
-  const nextTask = tasks.find((t) => !t.completed) ?? null;
+  const nextTask = tasks.find((t) => !t.completed && !t.skipped) ?? null;
 
   return {
     minutes,
@@ -236,6 +249,8 @@ export function buildDailyPlan(
     nextLessonRound,
     tasks,
     completedCount,
+    skippedCount,
+    resolvedCount,
     totalCount,
     percent,
     allDone,

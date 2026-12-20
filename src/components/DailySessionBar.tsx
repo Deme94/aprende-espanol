@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Gift, Pause, Sparkles } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowRight, CheckCircle2, Gift, Pause, SkipForward, Sparkles } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import { getTodayKey } from '../store/progressStore';
 import type { DailySkillKey } from '../types/curriculum';
@@ -28,8 +28,9 @@ function detectCurrentTaskId(pathname: string, skillParam: string | null): Daily
 
 export function DailySessionBar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { state, claimDailyBonus } = useProgress();
+  const { state, claimDailyBonus, toggleSkipTask } = useProgress();
 
   const isDailyMode = searchParams.get('daily') === '1' && location.pathname !== '/';
   const dailyPlan = useMemo(() => buildDailyPlan(state), [state]);
@@ -64,8 +65,18 @@ export function DailySessionBar() {
   if (!isDailyMode) return null;
 
   const currentStepDone = Boolean(currentTask?.completed);
+  const currentStepSkipped = Boolean(currentTask?.skipped);
   const nextTask = dailyPlan.nextTask;
-  const nextStepNumber = Math.min(dailyPlan.totalCount, dailyPlan.completedCount + 1);
+  const nextStepNumber = Math.min(dailyPlan.totalCount, dailyPlan.resolvedCount + 1);
+
+  const handleSkipCurrent = () => {
+    if (!currentTask) return;
+    toggleSkipTask(currentTask.id);
+    const remaining = dailyPlan.tasks.find(
+      (t) => t.id !== currentTask.id && !t.completed && !t.skipped
+    );
+    navigate(remaining ? remaining.to : '/');
+  };
 
   return (
     <div
@@ -93,10 +104,14 @@ export function DailySessionBar() {
                   isActive
                     ? task.completed
                       ? 'border-[#2E7D5B] bg-[#2E7D5B] text-white shadow-2xs'
-                      : 'border-[#D94E3B] bg-[#FCECE9] text-[#B83B2A] ring-1 ring-[#D94E3B]/30'
+                      : task.skipped
+                        ? 'border-dashed border-[#C5BEB2] bg-[#F3EEE5] text-[#737C88] line-through'
+                        : 'border-[#D94E3B] bg-[#FCECE9] text-[#B83B2A] ring-1 ring-[#D94E3B]/30'
                     : task.completed
                       ? 'border-[#C6E4D4] bg-[#F5FBF8] text-[#2E7D5B] hover:border-[#2E7D5B]'
-                      : 'border-[#E8E1D5] bg-[#FAF8F4] text-[#5B6470] hover:border-[#D94E3B]/40'
+                      : task.skipped
+                        ? 'border-dashed border-[#D6CCBA] bg-[#FAF8F4] text-[#8A929E] line-through opacity-75 hover:opacity-100'
+                        : 'border-[#E8E1D5] bg-[#FAF8F4] text-[#5B6470] hover:border-[#D94E3B]/40'
                 }`}
               >
                 {task.completed ? (
@@ -148,10 +163,21 @@ export function DailySessionBar() {
               <ArrowRight size={14} />
             </Link>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="hidden sm:inline text-[11px] font-semibold text-[#737C88]">
-                进度自动保存中 · 已完成 {dailyPlan.completedCount}/{dailyPlan.totalCount}
+                进度自动保存中 · {dailyPlan.resolvedCount}/{dailyPlan.totalCount}
               </span>
+              {currentTask && !currentStepDone && !currentStepSkipped && (
+                <button
+                  type="button"
+                  onClick={handleSkipCurrent}
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#E8E1D5] bg-white px-3 text-[11px] font-bold text-[#5B6470] hover:border-[#C9821E] hover:text-[#7D5310] cursor-pointer"
+                  title="暂时不方便做这项？跳过它不影响其他进度"
+                >
+                  <SkipForward size={12} />
+                  <span>今日跳过</span>
+                </button>
+              )}
               <Link
                 to="/"
                 className="inline-flex h-8 items-center gap-1 rounded-full border border-[#E8E1D5] bg-[#FAF8F4] px-3 text-[11px] font-bold text-[#5B6470] hover:border-[#D94E3B] hover:text-[#B83B2A]"
