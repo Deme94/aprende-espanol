@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Gift,
   Headphones,
   Mic,
   PenTool,
@@ -33,6 +34,13 @@ import { SpeakingWidget } from '../components/SpeakingWidget';
 import { AccentBar } from '../components/AccentBar';
 import { playFanfare } from '../utils/sfx';
 import { normalizeSpanish } from '../utils/textMatch';
+import { buildDailyPlan } from '../utils/dailyPlan';
+import {
+  clearDailyResume,
+  clearExamDraft,
+  getExamDraft,
+  saveExamDraft,
+} from '../utils/sessionDraft';
 
 type HubTab = 'full' | SkillExamSkill;
 type LevelFilter = 'ALL' | CefrLevel;
@@ -53,19 +61,91 @@ function countWords(text: string): number {
   return cleaned.split(/\s+/).length;
 }
 
+function DailyAfterSubmitAction({ isDailyMode }: { isDailyMode: boolean }) {
+  const { state, claimDailyBonus } = useProgress();
+  if (!isDailyMode) {
+    return (
+      <Link
+        to="/"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
+      >
+        ← 返回今日计划
+      </Link>
+    );
+  }
+  const plan = buildDailyPlan(state);
+  if (plan.allDone && !plan.bonusClaimed) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          claimDailyBonus();
+          clearDailyResume();
+          playFanfare(state.settings.soundEffects !== false);
+        }}
+        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#C9821E] px-5 text-xs font-extrabold text-white shadow-xs hover:bg-[#9C6615] cursor-pointer active:scale-95"
+      >
+        <Gift size={14} />
+        <span>🎉 领取 +60 XP 今日奖励</span>
+      </button>
+    );
+  }
+  if (plan.nextTask) {
+    return (
+      <Link
+        to={plan.nextTask.to}
+        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#2E7D5B] px-5 text-xs font-extrabold text-white shadow-xs hover:bg-[#1E5C42]"
+      >
+        <span>继续下一步：{plan.nextTask.titleZh}</span>
+        <ArrowRight size={14} />
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to="/"
+      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
+    >
+      ✓ 今日已全部完成 · 回首页
+    </Link>
+  );
+}
+
 function ListeningRunner({
   exam,
+  route,
+  isDailyMode,
   onBack,
   onSubmitScore,
 }: {
   exam: ListeningSkillExam;
+  route: string;
+  isDailyMode: boolean;
   onBack: () => void;
   onSubmitScore: (score: number, passed: boolean) => void;
 }) {
   const { state } = useProgress();
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const initialDraft = useMemo(() => getExamDraft(exam.id), [exam.id]);
+  const [answers, setAnswers] = useState<Record<string, number>>(
+    () => initialDraft?.answers ?? {}
+  );
+  const [restoredNotice, setRestoredNotice] = useState<boolean>(
+    () => Boolean(initialDraft?.answers && Object.keys(initialDraft.answers).length > 0)
+  );
   const [submitted, setSubmitted] = useState(false);
   const [showScript, setShowScript] = useState(false);
+
+  useEffect(() => {
+    if (submitted || Object.keys(answers).length === 0) return;
+    saveExamDraft({
+      examId: exam.id,
+      skill: 'listening',
+      route,
+      labelZh: `听力：${exam.titleZh}`,
+      answers,
+      updatedAt: Date.now(),
+    });
+  }, [answers, submitted, exam.id, exam.titleZh, route]);
 
   const allAnswered = exam.questions.every((q) => typeof answers[q.id] === 'number');
   const correctCount = exam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
@@ -73,6 +153,8 @@ function ListeningRunner({
   const passed = score >= 67;
 
   const handleSubmit = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setSubmitted(true);
     setShowScript(true);
     onSubmitScore(score, passed);
@@ -80,6 +162,8 @@ function ListeningRunner({
   };
 
   const reset = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setAnswers({});
     setSubmitted(false);
     setShowScript(false);
@@ -97,6 +181,18 @@ function ListeningRunner({
       </button>
 
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        {restoredNotice && !submitted && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-2 text-xs font-bold text-[#7D5310]">
+            <span>💾 已自动恢复未提交的听力作答草稿</span>
+            <button
+              type="button"
+              onClick={reset}
+              className="underline hover:text-[#B83B2A] cursor-pointer"
+            >
+              清空重做
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#EBF0F7] px-2.5 py-0.5 text-xs font-extrabold text-[#3B527B]">
             {exam.level} · Listening
@@ -247,12 +343,7 @@ function ListeningRunner({
               >
                 <RotateCcw size={14} /> 重做一次
               </button>
-              <Link
-                to="/"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
-              >
-                ← 返回今日计划
-              </Link>
+              <DailyAfterSubmitAction isDailyMode={isDailyMode} />
             </div>
           </div>
         )}
@@ -263,16 +354,38 @@ function ListeningRunner({
 
 function ReadingRunner({
   exam,
+  route,
+  isDailyMode,
   onBack,
   onSubmitScore,
 }: {
   exam: ReadingSkillExam;
+  route: string;
+  isDailyMode: boolean;
   onBack: () => void;
   onSubmitScore: (score: number, passed: boolean) => void;
 }) {
   const { state } = useProgress();
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const initialDraft = useMemo(() => getExamDraft(exam.id), [exam.id]);
+  const [answers, setAnswers] = useState<Record<string, number>>(
+    () => initialDraft?.answers ?? {}
+  );
+  const [restoredNotice, setRestoredNotice] = useState<boolean>(
+    () => Boolean(initialDraft?.answers && Object.keys(initialDraft.answers).length > 0)
+  );
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (submitted || Object.keys(answers).length === 0) return;
+    saveExamDraft({
+      examId: exam.id,
+      skill: 'reading',
+      route,
+      labelZh: `阅读：${exam.titleZh}`,
+      answers,
+      updatedAt: Date.now(),
+    });
+  }, [answers, submitted, exam.id, exam.titleZh, route]);
 
   const allAnswered = exam.questions.every((q) => typeof answers[q.id] === 'number');
   const correctCount = exam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
@@ -280,12 +393,16 @@ function ReadingRunner({
   const passed = score >= 67;
 
   const handleSubmit = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setSubmitted(true);
     onSubmitScore(score, passed);
     if (passed) playFanfare(state.settings.soundEffects !== false);
   };
 
   const reset = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setAnswers({});
     setSubmitted(false);
   };
@@ -302,6 +419,18 @@ function ReadingRunner({
       </button>
 
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        {restoredNotice && !submitted && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-2 text-xs font-bold text-[#7D5310]">
+            <span>💾 已自动恢复未提交的阅读作答草稿</span>
+            <button
+              type="button"
+              onClick={reset}
+              className="underline hover:text-[#B83B2A] cursor-pointer"
+            >
+              清空重做
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#E8F3F7] px-2.5 py-0.5 text-xs font-extrabold text-[#1E607A]">
             {exam.level} · Reading
@@ -416,12 +545,7 @@ function ReadingRunner({
               >
                 <RotateCcw size={14} /> 重做一次
               </button>
-              <Link
-                to="/"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
-              >
-                ← 返回今日计划
-              </Link>
+              <DailyAfterSubmitAction isDailyMode={isDailyMode} />
             </div>
           </div>
         )}
@@ -432,16 +556,41 @@ function ReadingRunner({
 
 function SpeakingRunner({
   exam,
+  route,
+  isDailyMode,
   onBack,
   onSubmitScore,
 }: {
   exam: SpeakingSkillExam;
+  route: string;
+  isDailyMode: boolean;
   onBack: () => void;
   onSubmitScore: (score: number, passed: boolean) => void;
 }) {
   const { state } = useProgress();
-  const [results, setResults] = useState<Record<string, boolean>>({});
+  const initialDraft = useMemo(() => getExamDraft(exam.id), [exam.id]);
+  const [results, setResults] = useState<Record<string, boolean>>(
+    () => initialDraft?.speakingResults ?? {}
+  );
+  const [restoredNotice, setRestoredNotice] = useState<boolean>(
+    () =>
+      Boolean(
+        initialDraft?.speakingResults && Object.keys(initialDraft.speakingResults).length > 0
+      )
+  );
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (submitted || Object.keys(results).length === 0) return;
+    saveExamDraft({
+      examId: exam.id,
+      skill: 'speaking',
+      route,
+      labelZh: `口语：${exam.titleZh}`,
+      speakingResults: results,
+      updatedAt: Date.now(),
+    });
+  }, [results, submitted, exam.id, exam.titleZh, route]);
 
   const completedTasks = exam.tasks.filter((t) => t.id in results).length;
   const passedTasks = exam.tasks.filter((t) => results[t.id]).length;
@@ -449,9 +598,17 @@ function SpeakingRunner({
   const passed = passedTasks >= 2;
 
   const handleSubmit = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setSubmitted(true);
     onSubmitScore(score, passed);
     if (passed) playFanfare(state.settings.soundEffects !== false);
+  };
+
+  const resetDraft = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
+    setResults({});
   };
 
   return (
@@ -466,6 +623,18 @@ function SpeakingRunner({
       </button>
 
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        {restoredNotice && !submitted && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-2 text-xs font-bold text-[#7D5310]">
+            <span>💾 已自动恢复未提交的口语进度（{completedTasks}/{exam.tasks.length} 句）</span>
+            <button
+              type="button"
+              onClick={resetDraft}
+              className="underline hover:text-[#B83B2A] cursor-pointer"
+            >
+              清空重录
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#E7F4EE] px-2.5 py-0.5 text-xs font-extrabold text-[#2E7D5B]">
             {exam.level} · Speaking
@@ -541,12 +710,7 @@ function SpeakingRunner({
                 已自动计入今日“口语”任务 · {passed ? '+40 XP' : '+15 XP'}
               </p>
             </div>
-            <Link
-              to="/"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
-            >
-              ← 返回今日计划
-            </Link>
+            <DailyAfterSubmitAction isDailyMode={isDailyMode} />
           </div>
         )}
       </div>
@@ -556,18 +720,48 @@ function SpeakingRunner({
 
 function WritingRunner({
   exam,
+  route,
+  isDailyMode,
   onBack,
   onSubmitScore,
 }: {
   exam: WritingSkillExam;
+  route: string;
+  isDailyMode: boolean;
   onBack: () => void;
   onSubmitScore: (score: number, passed: boolean) => void;
 }) {
   const { state } = useProgress();
-  const [text, setText] = useState('');
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const initialDraft = useMemo(() => getExamDraft(exam.id), [exam.id]);
+  const [text, setText] = useState(() => initialDraft?.writingText ?? '');
+  const [checked, setChecked] = useState<Record<number, boolean>>(
+    () => initialDraft?.writingChecked ?? {}
+  );
+  const [restoredNotice, setRestoredNotice] = useState<boolean>(
+    () =>
+      Boolean(
+        (initialDraft?.writingText && initialDraft.writingText.trim().length > 0) ||
+          (initialDraft?.writingChecked &&
+            Object.values(initialDraft.writingChecked).some(Boolean))
+      )
+  );
   const [submitted, setSubmitted] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (submitted) return;
+    const hasContent = text.trim().length > 0 || Object.values(checked).some(Boolean);
+    if (!hasContent) return;
+    saveExamDraft({
+      examId: exam.id,
+      skill: 'writing',
+      route,
+      labelZh: `写作：${exam.titleZh}`,
+      writingText: text,
+      writingChecked: checked,
+      updatedAt: Date.now(),
+    });
+  }, [text, checked, submitted, exam.id, exam.titleZh, route]);
 
   const words = countWords(text);
   const normalized = normalizeSpanish(text);
@@ -597,9 +791,18 @@ function WritingRunner({
   const passed = words >= exam.minWords && totalScore >= 65;
 
   const handleSubmit = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
     setSubmitted(true);
     onSubmitScore(totalScore, passed);
     if (passed) playFanfare(state.settings.soundEffects !== false);
+  };
+
+  const resetDraft = () => {
+    clearExamDraft(exam.id);
+    setRestoredNotice(false);
+    setText('');
+    setChecked({});
   };
 
   return (
@@ -614,6 +817,18 @@ function WritingRunner({
       </button>
 
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        {restoredNotice && !submitted && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-2 text-xs font-bold text-[#7D5310]">
+            <span>💾 已自动恢复上次未提交的作文草稿（{words} 词）</span>
+            <button
+              type="button"
+              onClick={resetDraft}
+              className="underline hover:text-[#B83B2A] cursor-pointer"
+            >
+              清空重写
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#FDF5E6] px-2.5 py-0.5 text-xs font-extrabold text-[#9C6615]">
             {exam.level} · Writing
@@ -722,12 +937,7 @@ function WritingRunner({
                   {exam.targetHintsEs.length} · 已计入今日“写作”任务（{passed ? '+40 XP' : '+15 XP'}）
                 </p>
               </div>
-              <Link
-                to="/"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1E242B] px-4 text-xs font-bold text-white"
-              >
-                ← 返回今日计划
-              </Link>
+              <DailyAfterSubmitAction isDailyMode={isDailyMode} />
             </div>
 
             <div className="rounded-2xl border border-[#C6E4D4] bg-[#F5FBF8] p-4 space-y-2">
@@ -766,7 +976,10 @@ export function ExamHubPage() {
 
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [levelFilter, setLevelFilter] = useState<LevelFilter>(initialLevel);
-  const [activeExamId, setActiveExamId] = useState<string | null>(null);
+  const [activeExamId, setActiveExamId] = useState<string | null>(
+    () => searchParams.get('exam')
+  );
+  const isDailyMode = searchParams.get('daily') === '1';
 
   useEffect(() => {
     const s = searchParams.get('skill');
@@ -777,13 +990,29 @@ export function ExamHubPage() {
     if (lv === 'A0' || lv === 'A1' || lv === 'A2' || lv === 'B1') {
       setLevelFilter(lv);
     }
+    setActiveExamId(searchParams.get('exam'));
   }, [searchParams]);
+
+  const openExam = (id: string) => {
+    setActiveExamId(id);
+    const params = new URLSearchParams(searchParams);
+    params.set('exam', id);
+    setSearchParams(params, { replace: true });
+  };
+
+  const closeExam = () => {
+    setActiveExamId(null);
+    const params = new URLSearchParams(searchParams);
+    params.delete('exam');
+    setSearchParams(params, { replace: true });
+  };
 
   const changeTab = (next: HubTab) => {
     setTab(next);
     setActiveExamId(null);
     const params = new URLSearchParams(searchParams);
     params.set('skill', next);
+    params.delete('exam');
     setSearchParams(params, { replace: true });
   };
 
@@ -793,6 +1022,7 @@ export function ExamHubPage() {
     const params = new URLSearchParams(searchParams);
     if (next === 'ALL') params.delete('level');
     else params.set('level', next);
+    params.delete('exam');
     setSearchParams(params, { replace: true });
   };
 
@@ -818,13 +1048,17 @@ export function ExamHubPage() {
 
   // Active exam runner
   if (activeExamId) {
+    const currentRoute = `/exams?skill=${tab}&level=${levelFilter === 'ALL' ? '' : levelFilter}&exam=${activeExamId}${isDailyMode ? '&daily=1' : ''}`.replace('level=&', '');
     if (tab === 'listening') {
       const ex = LISTENING_EXAMS.find((e) => e.id === activeExamId);
       if (ex) {
         return (
           <ListeningRunner
+            key={ex.id}
             exam={ex}
-            onBack={() => setActiveExamId(null)}
+            route={currentRoute}
+            isDailyMode={isDailyMode}
+            onBack={closeExam}
             onSubmitScore={(score, passed) =>
               submitSkillExam({ examId: ex.id, skill: 'listening', level: ex.level, score, passed })
             }
@@ -837,8 +1071,11 @@ export function ExamHubPage() {
       if (ex) {
         return (
           <ReadingRunner
+            key={ex.id}
             exam={ex}
-            onBack={() => setActiveExamId(null)}
+            route={currentRoute}
+            isDailyMode={isDailyMode}
+            onBack={closeExam}
             onSubmitScore={(score, passed) =>
               submitSkillExam({ examId: ex.id, skill: 'reading', level: ex.level, score, passed })
             }
@@ -851,8 +1088,11 @@ export function ExamHubPage() {
       if (ex) {
         return (
           <SpeakingRunner
+            key={ex.id}
             exam={ex}
-            onBack={() => setActiveExamId(null)}
+            route={currentRoute}
+            isDailyMode={isDailyMode}
+            onBack={closeExam}
             onSubmitScore={(score, passed) =>
               submitSkillExam({ examId: ex.id, skill: 'speaking', level: ex.level, score, passed })
             }
@@ -865,8 +1105,11 @@ export function ExamHubPage() {
       if (ex) {
         return (
           <WritingRunner
+            key={ex.id}
             exam={ex}
-            onBack={() => setActiveExamId(null)}
+            route={currentRoute}
+            isDailyMode={isDailyMode}
+            onBack={closeExam}
             onSubmitScore={(score, passed) =>
               submitSkillExam({ examId: ex.id, skill: 'writing', level: ex.level, score, passed })
             }
@@ -1011,7 +1254,7 @@ export function ExamHubPage() {
               <button
                 key={exam.id}
                 type="button"
-                onClick={() => setActiveExamId(exam.id)}
+                onClick={() => openExam(exam.id)}
                 className="group rounded-2xl border border-[#E8E1D5] bg-white p-4 text-left shadow-2xs transition hover:border-[#3B527B] hover:shadow-sm cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1048,7 +1291,7 @@ export function ExamHubPage() {
               <button
                 key={exam.id}
                 type="button"
-                onClick={() => setActiveExamId(exam.id)}
+                onClick={() => openExam(exam.id)}
                 className="group rounded-2xl border border-[#E8E1D5] bg-white p-4 text-left shadow-2xs transition hover:border-[#2E7D5B] hover:shadow-sm cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1085,7 +1328,7 @@ export function ExamHubPage() {
               <button
                 key={exam.id}
                 type="button"
-                onClick={() => setActiveExamId(exam.id)}
+                onClick={() => openExam(exam.id)}
                 className="group rounded-2xl border border-[#E8E1D5] bg-white p-4 text-left shadow-2xs transition hover:border-[#C9821E] hover:shadow-sm cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1122,7 +1365,7 @@ export function ExamHubPage() {
               <button
                 key={exam.id}
                 type="button"
-                onClick={() => setActiveExamId(exam.id)}
+                onClick={() => openExam(exam.id)}
                 className="group rounded-2xl border border-[#E8E1D5] bg-white p-4 text-left shadow-2xs transition hover:border-[#1E607A] hover:shadow-sm cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -19,6 +19,11 @@ import { SpeakingWidget } from './SpeakingWidget';
 import { speakSpanish } from '../utils/speech';
 import { playComboChime, playCorrectChime, playFanfare, playWrongThud } from '../utils/sfx';
 import { useProgress } from '../context/ProgressContext';
+import {
+  clearExerciseDraft,
+  getExerciseDraft,
+  saveExerciseDraft,
+} from '../utils/sessionDraft';
 
 interface ExerciseRunnerProps {
   lessonId: string;
@@ -26,6 +31,9 @@ interface ExerciseRunnerProps {
   exercises: Exercise[];
   roundLabel?: string;
   requireMasteryScore?: number;
+  draftRoute?: string;
+  draftLabelZh?: string;
+  dailyNextAction?: { label: string; onClick: () => void };
   onComplete: (firstTryScore: number, correctCount: number, totalCount: number) => void;
   onNextRound?: () => void;
   nextRoundLabel?: string;
@@ -49,6 +57,9 @@ export function ExerciseRunner({
   exercises,
   roundLabel,
   requireMasteryScore = 80,
+  draftRoute,
+  draftLabelZh,
+  dailyNextAction,
   onComplete,
   onNextRound,
   nextRoundLabel,
@@ -67,6 +78,8 @@ export function ExerciseRunner({
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [restoredNotice, setRestoredNotice] = useState(false);
+  const hydratedKeyRef = useRef<string | null>(null);
 
   // Per-exercise interactive states
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -83,13 +96,38 @@ export function ExerciseRunner({
   const resetKey = `${lessonId}::${roundLabel ?? ''}::${exercises[0]?.id ?? ''}`;
 
   useEffect(() => {
-    setQueue(exercises);
-    setCurrentIndex(0);
-    setFirstAttemptResults({});
-    setRetryCounts({});
-    setClearedRetries(0);
-    setCombo(0);
-    setMaxCombo(0);
+    const draft = getExerciseDraft(resetKey);
+    const byId = new Map(exercises.map((ex) => [ex.id, ex]));
+    const canRestore =
+      Boolean(draftRoute) &&
+      draft !== null &&
+      draft.currentIndex > 0 &&
+      draft.currentIndex < draft.queueIds.length &&
+      draft.queueIds.every((id) => byId.has(id));
+
+    if (canRestore && draft) {
+      const restoredQueue = draft.queueIds
+        .map((id) => byId.get(id))
+        .filter((x): x is Exercise => Boolean(x));
+      setQueue(restoredQueue);
+      setCurrentIndex(draft.currentIndex);
+      setFirstAttemptResults(draft.firstAttemptResults ?? {});
+      setRetryCounts(draft.retryCounts ?? {});
+      setClearedRetries(draft.clearedRetries ?? 0);
+      setCombo(draft.combo ?? 0);
+      setMaxCombo(draft.maxCombo ?? 0);
+      setRestoredNotice(true);
+    } else {
+      setQueue(exercises);
+      setCurrentIndex(0);
+      setFirstAttemptResults({});
+      setRetryCounts({});
+      setClearedRetries(0);
+      setCombo(0);
+      setMaxCombo(0);
+      setRestoredNotice(false);
+    }
+
     setFinished(false);
     setFeedback(null);
     setShowHint(false);
@@ -99,7 +137,39 @@ export function ExerciseRunner({
     setMatchLeft(null);
     setMatchedPairs([]);
     setWrongPair(null);
+    hydratedKeyRef.current = resetKey;
   }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!draftRoute || hydratedKeyRef.current !== resetKey) return;
+    if (finished || currentIndex <= 0) return;
+    saveExerciseDraft({
+      key: resetKey,
+      route: draftRoute,
+      labelZh: draftLabelZh ?? roundLabel ?? '课程闯关练习',
+      queueIds: queue.map((q) => q.id),
+      currentIndex,
+      firstAttemptResults,
+      retryCounts,
+      clearedRetries,
+      combo,
+      maxCombo,
+      updatedAt: Date.now(),
+    });
+  }, [
+    resetKey,
+    draftRoute,
+    draftLabelZh,
+    roundLabel,
+    queue,
+    currentIndex,
+    firstAttemptResults,
+    retryCounts,
+    clearedRetries,
+    combo,
+    maxCombo,
+    finished,
+  ]);
 
   useEffect(() => {
     setFeedback(null);
@@ -273,6 +343,8 @@ export function ExerciseRunner({
     } else {
       const correctCount = Object.values(firstAttemptResults).filter(Boolean).length;
       const score = originalTotal > 0 ? Math.round((correctCount / originalTotal) * 100) : 100;
+      clearExerciseDraft(resetKey);
+      setRestoredNotice(false);
       setFinished(true);
       playFanfare(sfxEnabled);
       onComplete(score, correctCount, originalTotal);
@@ -280,6 +352,8 @@ export function ExerciseRunner({
   };
 
   const handleRestart = () => {
+    clearExerciseDraft(resetKey);
+    setRestoredNotice(false);
     setQueue(exercises);
     setCurrentIndex(0);
     setFirstAttemptResults({});
@@ -339,6 +413,16 @@ export function ExerciseRunner({
         </div>
 
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          {dailyNextAction && (
+            <button
+              type="button"
+              onClick={dailyNextAction.onClick}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-6 text-sm font-extrabold text-white shadow-sm hover:bg-[#1E5C42] cursor-pointer active:scale-95"
+            >
+              <span>{dailyNextAction.label}</span>
+              <ArrowRight size={16} />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRestart}
@@ -351,13 +435,17 @@ export function ExerciseRunner({
             <button
               type="button"
               onClick={onNextRound}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#B83B2A] cursor-pointer"
+              className={`inline-flex h-11 items-center gap-2 rounded-full px-6 text-sm font-semibold shadow-sm cursor-pointer ${
+                dailyNextAction
+                  ? 'border border-[#D94E3B] bg-white text-[#B83B2A] hover:bg-[#FCECE9]'
+                  : 'bg-[#D94E3B] text-white hover:bg-[#B83B2A]'
+              }`}
             >
               <span>{nextRoundLabel ?? '进入下一轮'}</span>
               <ArrowRight size={16} />
             </button>
           )}
-          {!onNextRound && onNextLesson && (
+          {!onNextRound && onNextLesson && !dailyNextAction && (
             <button
               type="button"
               onClick={onNextLesson}
@@ -402,6 +490,28 @@ export function ExerciseRunner({
 
   return (
     <div className="space-y-4 animate-fade-in">
+      {restoredNotice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F2E0BC] bg-[#FDF5E6] px-4 py-2 text-xs font-bold text-[#7D5310]">
+          <span>💾 已自动恢复上次断点进度（第 {currentIndex + 1}/{queue.length} 题）</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="underline hover:text-[#B83B2A] cursor-pointer"
+            >
+              重头开始
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestoredNotice(false)}
+              className="rounded-full bg-white px-2.5 py-0.5 text-[11px] border border-[#F2E0BC] cursor-pointer"
+            >
+              知道了
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {roundLabel && (

@@ -205,4 +205,40 @@ describe('daily study plan & interconnected activity tracking', () => {
     expect(parsed?.dailyActivityByDate).toEqual({});
     expect(parsed?.skillExamResults).toEqual({});
   });
+
+  it('generates direct autopilot deep-links and advances exam after passing', () => {
+    let state = updateSettings(createInitialProgress(), { dailyMinutes: 45 });
+    const plan1 = buildDailyPlan(state, TODAY);
+
+    const lessonTask1 = plan1.tasks.find((t) => t.id === 'lesson')!;
+    const listenTask1 = plan1.tasks.find((t) => t.id === 'listening')!;
+    const speakTask1 = plan1.tasks.find((t) => t.id === 'speaking')!;
+    const writeTask1 = plan1.tasks.find((t) => t.id === 'writing')!;
+    const readTask1 = plan1.tasks.find((t) => t.id === 'reading')!;
+
+    expect(lessonTask1.to).toContain('round=1');
+    expect(lessonTask1.to).toContain('daily=1');
+    expect(listenTask1.to).toContain('exam=lst-a0-1');
+    expect(listenTask1.to).toContain('daily=1');
+    expect(speakTask1.to).toContain('exam=spk-a0-1');
+    expect(writeTask1.to).toContain('exam=wrt-a0-1');
+    expect(readTask1.to).toContain('exam=rdg-a0-1');
+
+    // Pass lst-a0-1 -> next listening deep-link should automatically jump to lst-a0-2
+    state = recordSkillExamResult(
+      state,
+      { examId: 'lst-a0-1', skill: 'listening', level: 'A0', score: 100, passed: true },
+      40,
+      1000,
+      TODAY
+    );
+    const plan2 = buildDailyPlan(state, TODAY);
+    expect(plan2.tasks.find((t) => t.id === 'listening')!.to).toContain('exam=lst-a0-2');
+
+    // Complete round 1 of first lesson -> nextLessonRound advances to 2
+    state = recordLessonRoundCompletion(state, plan1.nextLessonId, 1, 90, 45, 2000, TODAY);
+    // Lesson is still same (masteryLevel=1 so nextLesson moves to l2) -> verify valid round link
+    const plan3 = buildDailyPlan(state, TODAY);
+    expect(plan3.tasks.find((t) => t.id === 'lesson')!.to).toMatch(/round=[123]&daily=1/);
+  });
 });

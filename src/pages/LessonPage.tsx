@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
@@ -25,17 +25,24 @@ import { ExerciseRunner } from '../components/ExerciseRunner';
 import { SpeakingWidget } from '../components/SpeakingWidget';
 import { speakSpanish, stopSpeaking } from '../utils/speech';
 import { buildLessonRound } from '../utils/exerciseGenerator';
+import { buildDailyPlan } from '../utils/dailyPlan';
 
 type LessonTab = 'exercises' | 'vocab' | 'grammar' | 'dialogue' | 'speaking';
 
 export function LessonPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { state, completeLessonRound, toggleStar, seedLessonVocab, logSkillActivity } =
     useProgress();
 
+  const roundParam = Number(searchParams.get('round'));
+  const initialRound: 1 | 2 | 3 =
+    roundParam === 2 ? 2 : roundParam === 3 ? 3 : 1;
+  const isDailyMode = searchParams.get('daily') === '1';
+
   const [tab, setTab] = useState<LessonTab>('exercises');
-  const [activeRound, setActiveRound] = useState<1 | 2 | 3>(1);
+  const [activeRound, setActiveRound] = useState<1 | 2 | 3>(initialRound);
   const [roundSeed, setRoundSeed] = useState(0);
   const [showZhSubtitles, setShowZhSubtitles] = useState(true);
   const [playingLineIdx, setPlayingLineIdx] = useState<number | null>(null);
@@ -44,9 +51,14 @@ export function LessonPage() {
   const course = lessonId ? getCourseForLesson(lessonId) : undefined;
   const nextLesson = lessonId ? getNextLesson(lessonId) : undefined;
 
+  const dailyPlan = useMemo(
+    () => (isDailyMode ? buildDailyPlan(state) : null),
+    [isDailyMode, state]
+  );
+
   useEffect(() => {
     setTab('exercises');
-    setActiveRound(1);
+    setActiveRound(initialRound);
     setRoundSeed(0);
     setPlayingLineIdx(null);
     stopSpeaking();
@@ -54,7 +66,7 @@ export function LessonPage() {
       seedLessonVocab(lesson.vocab, lesson.id, lesson.level);
     }
     return () => stopSpeaking();
-  }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lessonId, initialRound]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const roundExercises = useMemo(() => {
     if (!lesson) return [];
@@ -547,6 +559,21 @@ export function LessonPage() {
             exercises={roundExercises}
             roundLabel={`Ronda ${activeRound}/3`}
             requireMasteryScore={80}
+            draftRoute={`/lesson/${lesson.id}?round=${activeRound}${isDailyMode ? '&daily=1' : ''}`}
+            draftLabelZh={`${lesson.titleZh} · 第 ${activeRound} 轮`}
+            dailyNextAction={
+              isDailyMode && dailyPlan
+                ? dailyPlan.nextTask && dailyPlan.nextTask.id !== 'lesson'
+                  ? {
+                      label: `继续今日下一步：${dailyPlan.nextTask.shortLabelZh}`,
+                      onClick: () => navigate(dailyPlan.nextTask!.to),
+                    }
+                  : {
+                      label: dailyPlan.allDone ? '🎉 返回首页领 +60 XP' : '返回今日路线',
+                      onClick: () => navigate('/'),
+                    }
+                : undefined
+            }
             onComplete={(firstTryScore) => {
               completeLessonRound(lesson.id, activeRound, firstTryScore, lesson.vocab, lesson.level);
             }}

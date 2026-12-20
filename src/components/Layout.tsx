@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { BookOpen, Layers, Table2, BarChart3, Flame, Sparkles, Snail, Users, Gamepad2, Volume2, VolumeX, Award } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import type { UiMode } from '../types/curriculum';
+import { DailySessionBar } from './DailySessionBar';
 
 const UI_MODES: { id: UiMode; label: string }[] = [
   { id: 'bilingual', label: '中+ES' },
@@ -129,7 +130,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <DailySessionBar />
+        {children}
+      </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E8E1D5] bg-white/95 backdrop-blur-md md:hidden">
         <div className="grid grid-cols-6 px-1 py-1.5">

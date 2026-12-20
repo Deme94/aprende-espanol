@@ -1,4 +1,10 @@
 import { ALL_LESSONS } from '../data/curriculum';
+import {
+  LISTENING_EXAMS,
+  READING_EXAMS,
+  SPEAKING_EXAMS,
+  WRITING_EXAMS,
+} from '../data/skillExams';
 import { getTodayKey } from '../store/progressStore';
 import type { CefrLevel, DailySkillKey, ProgressState } from '../types/curriculum';
 import { isCardDue } from './srs';
@@ -7,6 +13,7 @@ export interface DailyPlanTask {
   id: DailySkillKey;
   titleZh: string;
   titleEs: string;
+  shortLabelZh: string;
   subtitleZh: string;
   minutes: number;
   to: string;
@@ -21,6 +28,7 @@ export interface DailyPlanSummary {
   currentLevel: CefrLevel;
   nextLessonId: string;
   nextLessonTitleZh: string;
+  nextLessonRound: 1 | 2 | 3;
   tasks: DailyPlanTask[];
   completedCount: number;
   totalCount: number;
@@ -28,6 +36,28 @@ export interface DailyPlanSummary {
   allDone: boolean;
   bonusClaimed: boolean;
   nextTask: DailyPlanTask | null;
+}
+
+function getDayIndex(today: string): number {
+  const parts = today.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 0;
+  return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86_400_000);
+}
+
+export function pickNextSkillExam<
+  T extends { id: string; level: CefrLevel; titleZh: string },
+>(
+  exams: T[],
+  level: CefrLevel,
+  results: ProgressState['skillExamResults'],
+  today = getTodayKey()
+): T {
+  const byLevel = exams.filter((e) => e.level === level);
+  const pool = byLevel.length > 0 ? byLevel : exams;
+  const unpassed = pool.find((e) => !results?.[e.id]?.passed);
+  if (unpassed) return unpassed;
+  const idx = Math.abs(getDayIndex(today)) % pool.length;
+  return pool[idx];
 }
 
 export function buildDailyPlan(
@@ -48,9 +78,38 @@ export function buildDailyPlan(
       return !p || (p.masteryLevel ?? (p.bestScore >= 80 ? 1 : 0)) < 1;
     }) ?? ALL_LESSONS[ALL_LESSONS.length - 1];
 
+  const completedRounds = state.completedLessons[nextLesson.id]?.roundsCompleted ?? [];
+  const nextLessonRound: 1 | 2 | 3 =
+    ([1, 2, 3] as const).find((r) => !completedRounds.includes(r)) ?? 1;
+
   const currentLevel: CefrLevel = nextLesson.level;
   const activity = state.dailyActivityByDate?.[today];
   const dueCount = Object.values(state.srsCards).filter((c) => isCardDue(c)).length;
+
+  const nextListening = pickNextSkillExam(
+    LISTENING_EXAMS,
+    currentLevel,
+    state.skillExamResults,
+    today
+  );
+  const nextSpeaking = pickNextSkillExam(
+    SPEAKING_EXAMS,
+    currentLevel,
+    state.skillExamResults,
+    today
+  );
+  const nextWriting = pickNextSkillExam(
+    WRITING_EXAMS,
+    currentLevel,
+    state.skillExamResults,
+    today
+  );
+  const nextReading = pickNextSkillExam(
+    READING_EXAMS,
+    currentLevel,
+    state.skillExamResults,
+    today
+  );
 
   const lessonCount = activity?.lesson ?? 0;
   const listeningCount = activity?.listening ?? 0;
@@ -65,9 +124,10 @@ export function buildDailyPlan(
       id: 'lesson',
       titleZh: `主线闯关：${nextLesson.titleZh}`,
       titleEs: 'Lección principal',
-      subtitleZh: `完成本课任意 1 轮闯关（${nextLesson.level}）`,
+      shortLabelZh: '主线课程',
+      subtitleZh: `直达第 ${nextLessonRound} 轮闯关（${nextLesson.level}）`,
       minutes: 6,
-      to: `/lesson/${nextLesson.id}`,
+      to: `/lesson/${nextLesson.id}?round=${nextLessonRound}&daily=1`,
       completed: lessonCount > 0,
       countToday: lessonCount,
       color: '#D94E3B',
@@ -77,9 +137,10 @@ export function buildDailyPlan(
       id: 'listening',
       titleZh: `听力微测验 (${currentLevel})`,
       titleEs: 'Listening · Comprensión auditiva',
-      subtitleZh: '完成 1 篇西班牙原声听力测试或听音闯关',
+      shortLabelZh: '听力',
+      subtitleZh: `直达试卷：${nextListening.titleZh}`,
       minutes: 5,
-      to: `/exams?skill=listening&level=${currentLevel}`,
+      to: `/exams?skill=listening&level=${currentLevel}&exam=${nextListening.id}&daily=1`,
       completed: listeningCount > 0,
       countToday: listeningCount,
       color: '#3B527B',
@@ -89,9 +150,10 @@ export function buildDailyPlan(
       id: 'speaking',
       titleZh: `口语开口练 (${currentLevel})`,
       titleEs: 'Speaking · Expresión oral',
-      subtitleZh: '完成 1 套口语测试、跟读或伴侣互动验收',
+      shortLabelZh: '口语',
+      subtitleZh: `直达试卷：${nextSpeaking.titleZh}`,
       minutes: 4,
-      to: `/exams?skill=speaking&level=${currentLevel}`,
+      to: `/exams?skill=speaking&level=${currentLevel}&exam=${nextSpeaking.id}&daily=1`,
       completed: speakingCount > 0,
       countToday: speakingCount,
       color: '#2E7D5B',
@@ -101,9 +163,10 @@ export function buildDailyPlan(
       id: 'writing',
       titleZh: `写作输出练 (${currentLevel})`,
       titleEs: 'Writing · Expresión escrita',
-      subtitleZh: '完成 1 篇短文写作测试或填空/纠错局',
+      shortLabelZh: '写作',
+      subtitleZh: `直达试卷：${nextWriting.titleZh}`,
       minutes: 8,
-      to: `/exams?skill=writing&level=${currentLevel}`,
+      to: `/exams?skill=writing&level=${currentLevel}&exam=${nextWriting.id}&daily=1`,
       completed: writingCount > 0,
       countToday: writingCount,
       color: '#9C6615',
@@ -113,9 +176,10 @@ export function buildDailyPlan(
       id: 'review',
       titleZh: dueCount > 0 ? `间隔复习 (${dueCount} 待复习)` : '闪电游戏复习',
       titleEs: dueCount > 0 ? 'Repaso SRS' : 'Juegos de repaso',
-      subtitleZh: dueCount > 0 ? '用艾宾浩斯卡片巩固旧词' : '打 1 局词义配对或闪电闯关保持手感',
+      shortLabelZh: dueCount > 0 ? '复习' : '闯关',
+      subtitleZh: dueCount > 0 ? '直达艾宾浩斯待复习卡片' : `直达 ${currentLevel} 闪电配对游戏`,
       minutes: 7,
-      to: dueCount > 0 ? '/review' : '/games',
+      to: dueCount > 0 ? '/review?daily=1' : `/games?game=match&level=${currentLevel}&daily=1`,
       completed: reviewCount > 0,
       countToday: reviewCount,
       color: '#7C4D8B',
@@ -125,9 +189,10 @@ export function buildDailyPlan(
       id: 'reading',
       titleZh: `阅读理解测验 (${currentLevel})`,
       titleEs: 'Reading · Comprensión lectora',
-      subtitleZh: '阅读 1 篇真实告示/邮件/短文并答题',
+      shortLabelZh: '阅读',
+      subtitleZh: `直达试卷：${nextReading.titleZh}`,
       minutes: 8,
-      to: `/exams?skill=reading&level=${currentLevel}`,
+      to: `/exams?skill=reading&level=${currentLevel}&exam=${nextReading.id}&daily=1`,
       completed: readingCount > 0,
       countToday: readingCount,
       color: '#1E607A',
@@ -137,9 +202,10 @@ export function buildDailyPlan(
       id: 'practice',
       titleZh: `智能混合特训 (${currentLevel})`,
       titleEs: 'Práctica adaptativa',
-      subtitleZh: '随机 15 题综合题库，优先回炉错题与弱项',
+      shortLabelZh: '特训',
+      subtitleZh: '随机 15 题综合题库，优先回炉错题',
       minutes: 7,
-      to: `/practice/${currentLevel}`,
+      to: `/practice/${currentLevel}?daily=1`,
       completed: practiceCount > 0,
       countToday: practiceCount,
       color: '#B83B2A',
@@ -167,6 +233,7 @@ export function buildDailyPlan(
     currentLevel,
     nextLessonId: nextLesson.id,
     nextLessonTitleZh: nextLesson.titleZh,
+    nextLessonRound,
     tasks,
     completedCount,
     totalCount,

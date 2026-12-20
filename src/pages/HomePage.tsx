@@ -24,6 +24,7 @@ import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
 import { buildDailyPlan } from '../utils/dailyPlan';
 import { playFanfare } from '../utils/sfx';
+import { getLatestResumeTarget } from '../utils/sessionDraft';
 
 export function HomePage() {
   const { state, todayXp, displayStreak, dueCardsCount, patchSettings, claimDailyBonus } =
@@ -31,6 +32,7 @@ export function HomePage() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>(COURSES[0].id);
 
   const dailyPlan = useMemo(() => buildDailyPlan(state), [state]);
+  const resumeTarget = useMemo(() => getLatestResumeTarget(), [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextLesson = useMemo(() => {
     return ALL_LESSONS.find((l) => !state.completedLessons[l.id]) ?? ALL_LESSONS[0];
@@ -189,12 +191,36 @@ export function HomePage() {
                 to={dailyPlan.nextTask.to}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D94E3B] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#B83B2A]"
               >
-                <span>做下一项</span>
+                <span>
+                  {dailyPlan.completedCount === 0
+                    ? `开始今日 ${dailyPlan.minutes} 分钟路线`
+                    : `继续今日路线 (${dailyPlan.completedCount + 1}/${dailyPlan.totalCount})`}
+                </span>
                 <ArrowRight size={14} />
               </Link>
             )}
           </div>
         </div>
+
+        {resumeTarget && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F2E0BC] bg-gradient-to-r from-[#FFF8EB] to-[#FDF5E6] px-4 py-3 animate-fade-in">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-extrabold text-[#7D5310]">
+                💾 检测到上次未完成进度 · 继续断点
+              </p>
+              <p className="text-xs text-[#9C6615] truncate">
+                <strong>{resumeTarget.labelZh}</strong> · {resumeTarget.detailZh}
+              </p>
+            </div>
+            <Link
+              to={resumeTarget.route}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#C9821E] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#9C6615] active:scale-95"
+            >
+              <span>从断点继续</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-bold">

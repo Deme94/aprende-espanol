@@ -1,18 +1,28 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Shuffle, Sparkles } from 'lucide-react';
 import type { CefrLevel } from '../types/curriculum';
 import { useProgress } from '../context/ProgressContext';
 import { buildAdaptiveCoursePractice } from '../utils/exerciseGenerator';
+import { buildDailyPlan } from '../utils/dailyPlan';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 
 export function PracticePage() {
   const { level } = useParams<{ level: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const isDailyMode = searchParams.get('daily') === '1';
+
   const safeLevel = (
     level === 'A0' || level === 'A1' || level === 'A2' || level === 'B1' ? level : 'A0'
   ) as CefrLevel;
   const { state, awardXp, logSkillActivity } = useProgress();
   const [sessionNum, setSessionNum] = useState(1);
+
+  const dailyPlan = useMemo(
+    () => (isDailyMode ? buildDailyPlan(state) : null),
+    [isDailyMode, state]
+  );
 
   const exercises = useMemo(
     () => buildAdaptiveCoursePractice(safeLevel, state, 15),
@@ -58,6 +68,21 @@ export function PracticePage() {
         exercises={exercises}
         roundLabel={`${safeLevel} 智能特训 #${sessionNum}`}
         requireMasteryScore={80}
+        draftRoute={`/practice/${safeLevel}${isDailyMode ? '?daily=1' : ''}`}
+        draftLabelZh={`${safeLevel} 智能混合特训`}
+        dailyNextAction={
+          isDailyMode && dailyPlan
+            ? dailyPlan.nextTask && dailyPlan.nextTask.id !== 'practice'
+              ? {
+                  label: `继续今日下一步：${dailyPlan.nextTask.shortLabelZh}`,
+                  onClick: () => navigate(dailyPlan.nextTask!.to),
+                }
+              : {
+                  label: dailyPlan.allDone ? '🎉 返回首页领 +60 XP' : '返回今日路线',
+                  onClick: () => navigate('/'),
+                }
+            : undefined
+        }
         onComplete={(score) => {
           awardXp(score >= 80 ? 50 : 25);
           logSkillActivity('practice', 1);

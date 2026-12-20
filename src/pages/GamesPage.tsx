@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Gamepad2,
   Zap,
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   XCircle,
   Volume2,
+  ArrowRight,
 } from 'lucide-react';
 import { ALL_LESSONS } from '../data/curriculum';
 import { ALL_VOCAB_BANK_ITEMS } from '../data/vocabBank';
@@ -22,6 +24,7 @@ import { speakSpanish } from '../utils/speech';
 import { deterministicShuffle } from '../utils/textMatch';
 import { playComboChime, playCorrectChime, playFanfare, playWrongThud } from '../utils/sfx';
 import { useProgress } from '../context/ProgressContext';
+import { buildDailyPlan } from '../utils/dailyPlan';
 
 type GameId = 'match' | 'ear' | 'cloze' | 'detective';
 
@@ -83,12 +86,42 @@ function escapeRegExp(s: string): string {
 
 export function GamesPage() {
   const { state, submitGameScore } = useProgress();
+  const [searchParams] = useSearchParams();
   const sfxEnabled = state.settings.soundEffects !== false;
   const audioEngine = state.settings.audioEngine ?? 'native';
   const voiceURI = state.settings.preferredVoiceURI || undefined;
 
-  const [levelFilter, setLevelFilter] = useState<CefrLevel | 'ALL'>('ALL');
-  const [activeGame, setActiveGame] = useState<GameId>('match');
+  const isDailyMode = searchParams.get('daily') === '1';
+  const dailyPlan = useMemo(
+    () => (isDailyMode ? buildDailyPlan(state) : null),
+    [isDailyMode, state]
+  );
+
+  const initialLevel = ((): CefrLevel | 'ALL' => {
+    const lv = searchParams.get('level');
+    if (lv === 'A0' || lv === 'A1' || lv === 'A2' || lv === 'B1' || lv === 'ALL') return lv;
+    return 'ALL';
+  })();
+
+  const initialGame = ((): GameId => {
+    const g = searchParams.get('game');
+    if (g === 'match' || g === 'ear' || g === 'cloze' || g === 'detective') return g;
+    return 'match';
+  })();
+
+  const [levelFilter, setLevelFilter] = useState<CefrLevel | 'ALL'>(initialLevel);
+  const [activeGame, setActiveGame] = useState<GameId>(initialGame);
+
+  useEffect(() => {
+    const lv = searchParams.get('level');
+    if (lv === 'A0' || lv === 'A1' || lv === 'A2' || lv === 'B1' || lv === 'ALL') {
+      setLevelFilter(lv);
+    }
+    const g = searchParams.get('game');
+    if (g === 'match' || g === 'ear' || g === 'cloze' || g === 'detective') {
+      setActiveGame(g);
+    }
+  }, [searchParams]);
 
   const wordPool = useMemo(() => getAllWords(levelFilter), [levelFilter]);
 
@@ -544,14 +577,25 @@ export function GamesPage() {
                 <p className="text-xs font-bold text-[#2E7D5B]">
                   本难度最高纪录：{Math.max(getBest('match'), matchScore)} 分
                 </p>
-                <button
-                  type="button"
-                  onClick={startMatchGame}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-7 text-sm font-bold text-white cursor-pointer"
-                >
-                  <RotateCcw size={15} />
-                  <span>再来一局</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={startMatchGame}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-7 text-sm font-bold text-white cursor-pointer"
+                  >
+                    <RotateCcw size={15} />
+                    <span>再来一局</span>
+                  </button>
+                  {isDailyMode && dailyPlan?.nextTask && (
+                    <Link
+                      to={dailyPlan.nextTask.to}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-6 text-sm font-extrabold text-white"
+                    >
+                      <span>继续今日下一步：{dailyPlan.nextTask.shortLabelZh}</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -640,14 +684,25 @@ export function GamesPage() {
               <div className="text-center py-8 space-y-4 animate-fade-in">
                 <Trophy size={42} className="mx-auto text-[#E09F3E]" />
                 <h2 className="text-2xl font-extrabold text-[#1E242B]">挑战结束！得分：{earScore}</h2>
-                <button
-                  type="button"
-                  onClick={startEarGame}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-7 text-sm font-bold text-white cursor-pointer"
-                >
-                  <RotateCcw size={15} />
-                  <span>再战一轮</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={startEarGame}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-7 text-sm font-bold text-white cursor-pointer"
+                  >
+                    <RotateCcw size={15} />
+                    <span>再战一轮</span>
+                  </button>
+                  {isDailyMode && dailyPlan?.nextTask && (
+                    <Link
+                      to={dailyPlan.nextTask.to}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E242B] px-6 text-sm font-extrabold text-white"
+                    >
+                      <span>继续今日下一步：{dailyPlan.nextTask.shortLabelZh}</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -737,14 +792,25 @@ export function GamesPage() {
                 <h2 className="text-2xl font-extrabold text-[#1E242B]">
                   完成！得分：{clozeScore} / 100
                 </h2>
-                <button
-                  type="button"
-                  onClick={startClozeGame}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#4A5F8A] px-7 text-sm font-bold text-white cursor-pointer"
-                >
-                  <RotateCcw size={15} />
-                  <span>再刷 10 题</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={startClozeGame}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#4A5F8A] px-7 text-sm font-bold text-white cursor-pointer"
+                  >
+                    <RotateCcw size={15} />
+                    <span>再刷 10 题</span>
+                  </button>
+                  {isDailyMode && dailyPlan?.nextTask && (
+                    <Link
+                      to={dailyPlan.nextTask.to}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-6 text-sm font-extrabold text-white"
+                    >
+                      <span>继续今日下一步：{dailyPlan.nextTask.shortLabelZh}</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -759,21 +825,32 @@ export function GamesPage() {
                 <h2 className="text-2xl font-extrabold text-[#1E242B]">
                   抓错完成！得分：{detScore} / {Math.min(8, detOrder.length) * 10}
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDetOrder(shuffleArr(detPool));
-                    setDetIndex(0);
-                    setDetStep('find');
-                    setDetPickedFix(null);
-                    setDetScore(0);
-                    setDetFinished(false);
-                  }}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#C9821E] px-7 text-sm font-bold text-white cursor-pointer"
-                >
-                  <RotateCcw size={15} />
-                  <span>再来一轮抓错</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetOrder(shuffleArr(detPool));
+                      setDetIndex(0);
+                      setDetStep('find');
+                      setDetPickedFix(null);
+                      setDetScore(0);
+                      setDetFinished(false);
+                    }}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#C9821E] px-7 text-sm font-bold text-white cursor-pointer"
+                  >
+                    <RotateCcw size={15} />
+                    <span>再来一轮抓错</span>
+                  </button>
+                  {isDailyMode && dailyPlan?.nextTask && (
+                    <Link
+                      to={dailyPlan.nextTask.to}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#2E7D5B] px-6 text-sm font-extrabold text-white"
+                    >
+                      <span>继续今日下一步：{dailyPlan.nextTask.shortLabelZh}</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="space-y-5">
