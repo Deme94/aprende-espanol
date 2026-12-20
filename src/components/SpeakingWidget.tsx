@@ -283,19 +283,19 @@ export function SpeakingWidget({
 
       {evaluation && (
         <div
-          className={`mt-4 rounded-xl border p-4 animate-fade-in ${
+          className={`mt-4 rounded-xl border p-4 animate-fade-in space-y-3 ${
             evaluation.passed
               ? 'border-[#B8DCCB] bg-[#E7F4EE]'
               : 'border-[#F2C6BF] bg-[#FCECE9]'
           }`}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`text-sm font-bold ${
                 evaluation.passed ? 'text-[#2E7D5B]' : 'text-[#B83B2A]'
               }`}
             >
-              {evaluation.passed ? '¡Muy bien! 发音很棒！' : '差一点点，再读一遍试试！'}
+              {evaluation.passed ? '¡Muy bien! 发音很棒！' : '差一点点，注意标黄/标红的音节！'}
             </span>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -308,22 +308,56 @@ export function SpeakingWidget({
             </span>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {evaluation.wordDiff.map((item, idx) => (
-              <span
-                key={`${item.word}-${idx}`}
-                className={`rounded-lg px-2 py-1 text-sm font-semibold ${
-                  item.matched
-                    ? 'bg-white text-[#2E7D5B] border border-[#B8DCCB]'
-                    : 'bg-white text-[#B83B2A] border border-[#F2C6BF] line-through decoration-[#D94E3B]/50'
-                }`}
-              >
-                {item.word}
-              </span>
-            ))}
+          <p className="text-[11px] font-semibold text-[#5B6470]">
+            🟢 准确 · 🟡 接近（注意标黄音节） · 🔴 需重读
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {evaluation.wordDiff.map((item, idx) => {
+              const cardCls =
+                item.status === 'exact'
+                  ? 'bg-white border-[#B8DCCB]'
+                  : item.status === 'near'
+                    ? 'bg-[#FFF8EB] border-[#F2D28B]'
+                    : 'bg-white border-[#F2C6BF]';
+              return (
+                <div
+                  key={`${item.word}-${idx}`}
+                  className={`rounded-xl border px-3 py-2 text-center ${cardCls}`}
+                >
+                  <div className="flex items-center justify-center gap-0.5 text-sm font-bold">
+                    {item.syllables.map((syl, sIdx) => (
+                      <span key={`${syl.text}-${sIdx}`} className="inline-flex items-center">
+                        <span
+                          className={
+                            syl.status === 'exact'
+                              ? 'text-[#2E7D5B]'
+                              : syl.status === 'near'
+                                ? 'rounded bg-[#FDF0CC] px-1 text-[#9C6615]'
+                                : 'text-[#B83B2A] line-through decoration-[#D94E3B]/60'
+                          }
+                        >
+                          {syl.text}
+                        </span>
+                        {sIdx < item.syllables.length - 1 && (
+                          <span className="mx-0.5 text-[10px] text-[#B8AEA0]">·</span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  {item.status !== 'exact' && (
+                    <span className="mt-0.5 block text-[10px] font-medium text-[#737C88]">
+                      {item.heard ? `听到: ${item.heard}` : '未读到'}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          <p className="mt-2 text-xs text-[#5B6470]">
+          <p className="text-xs font-bold text-[#1E242B]">{evaluation.summaryZh}</p>
+
+          <p className="text-xs text-[#5B6470]">
             听到的内容：<span className="font-medium text-[#1E242B]">“{evaluation.bestTranscript}”</span>
           </p>
         </div>
