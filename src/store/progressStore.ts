@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   preferredVoiceURI: '',
   dailyGoalXp: 60,
   audioEngine: 'native',
+  soundEffects: true,
 };
 
 export function createInitialProgress(): ProgressState {
@@ -49,6 +50,7 @@ export function createInitialProgress(): ProgressState {
     starredVocabIds: [],
     examResults: {},
     tutorSessions: {},
+    gameHighScores: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -100,6 +102,7 @@ export function validateProgress(raw: unknown): ProgressState | null {
         ? settingsObj.dailyGoalXp
         : DEFAULT_SETTINGS.dailyGoalXp,
     audioEngine: settingsObj.audioEngine === 'browser' ? 'browser' : 'native',
+    soundEffects: settingsObj.soundEffects !== false,
   };
 
   return {
@@ -120,6 +123,10 @@ export function validateProgress(raw: unknown): ProgressState | null {
     tutorSessions:
       obj.tutorSessions && typeof obj.tutorSessions === 'object'
         ? (obj.tutorSessions as ProgressState['tutorSessions'])
+        : {},
+    gameHighScores:
+      obj.gameHighScores && typeof obj.gameHighScores === 'object'
+        ? (obj.gameHighScores as Record<string, number>)
         : {},
     settings,
   };
@@ -172,7 +179,61 @@ export function recordLessonCompletion(
         completedAt: now,
         bestScore: prev ? Math.max(prev.bestScore, score) : score,
         attempts: prev ? prev.attempts + 1 : 1,
+        roundsCompleted: prev?.roundsCompleted ?? [],
+        masteryLevel: prev?.masteryLevel ?? (score >= 80 ? 1 : 0),
       },
+    },
+  };
+}
+
+export function recordLessonRoundCompletion(
+  state: ProgressState,
+  lessonId: string,
+  round: 1 | 2 | 3,
+  firstTryScore: number,
+  xpReward: number,
+  now = Date.now(),
+  today = getTodayKey()
+): ProgressState {
+  const prev = state.completedLessons[lessonId];
+  const prevRounds = Array.isArray(prev?.roundsCompleted) ? prev.roundsCompleted : [];
+  const passed = firstTryScore >= 80;
+  const nextRounds = passed
+    ? Array.from(new Set([...prevRounds, round])).sort((a, b) => a - b)
+    : prevRounds;
+  const prevMastery = prev?.masteryLevel ?? 0;
+  const computedMastery = Math.min(3, Math.max(prevMastery, nextRounds.length)) as 0 | 1 | 2 | 3;
+  const updated = addXp(state, xpReward, today);
+  return {
+    ...updated,
+    completedLessons: {
+      ...updated.completedLessons,
+      [lessonId]: {
+        lessonId,
+        completedAt: now,
+        bestScore: prev ? Math.max(prev.bestScore, firstTryScore) : firstTryScore,
+        attempts: prev ? prev.attempts + 1 : 1,
+        roundsCompleted: nextRounds,
+        masteryLevel: computedMastery,
+      },
+    },
+  };
+}
+
+export function recordGameScore(
+  state: ProgressState,
+  gameId: string,
+  score: number,
+  xpReward: number,
+  today = getTodayKey()
+): ProgressState {
+  const prevBest = state.gameHighScores?.[gameId] ?? 0;
+  const withXp = addXp(state, xpReward, today);
+  return {
+    ...withXp,
+    gameHighScores: {
+      ...(withXp.gameHighScores ?? {}),
+      [gameId]: Math.max(prevBest, score),
     },
   };
 }

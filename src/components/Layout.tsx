@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Layers, AudioWaveform, Table2, BarChart3, Flame, Sparkles, Snail, Users } from 'lucide-react';
+import { BookOpen, Layers, AudioWaveform, Table2, BarChart3, Flame, Sparkles, Snail, Users, Gamepad2, Volume2, VolumeX } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import type { UiMode } from '../types/curriculum';
 
@@ -14,12 +14,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { state, displayStreak, dueCardsCount, patchSettings } = useProgress();
 
   const navItems = [
-    { to: '/', labelEs: 'Cursos', labelZh: '课程', icon: BookOpen, badge: 0 },
-    { to: '/tutor', labelEs: 'Con Profe', labelZh: '互动', icon: Users, badge: 0 },
-    { to: '/review', labelEs: 'Repaso', labelZh: '复习', icon: Layers, badge: dueCardsCount },
-    { to: '/phonetics', labelEs: 'Fonética', labelZh: '发音', icon: AudioWaveform, badge: 0 },
-    { to: '/conjugation', labelEs: 'Verbos', labelZh: '变位', icon: Table2, badge: 0 },
-    { to: '/progress', labelEs: 'Progreso', labelZh: '进度', icon: BarChart3, badge: 0 },
+    { to: '/', labelEs: 'Cursos', labelZh: '课程', icon: BookOpen, badge: 0, showMobile: true },
+    { to: '/games', labelEs: 'Juegos', labelZh: '闯关', icon: Gamepad2, badge: 0, showMobile: true },
+    { to: '/tutor', labelEs: 'Con Profe', labelZh: '互动', icon: Users, badge: 0, showMobile: true },
+    { to: '/review', labelEs: 'Repaso', labelZh: '复习', icon: Layers, badge: dueCardsCount, showMobile: true },
+    { to: '/phonetics', labelEs: 'Fonética', labelZh: '发音', icon: AudioWaveform, badge: 0, showMobile: true },
+    { to: '/conjugation', labelEs: 'Verbos', labelZh: '变位', icon: Table2, badge: 0, showMobile: false },
+    { to: '/progress', labelEs: 'Progreso', labelZh: '进度', icon: BarChart3, badge: 0, showMobile: true },
   ];
 
   const getLabel = (es: string, zh: string) => {
@@ -71,7 +72,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                patchSettings({ soundEffects: state.settings.soundEffects === false })
+              }
+              title={state.settings.soundEffects === false ? '开启答题音效' : '关闭答题音效'}
+              className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E1D5] bg-white text-[#5B6470] hover:text-[#1E242B] cursor-pointer"
+            >
+              {state.settings.soundEffects === false ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -122,7 +133,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E8E1D5] bg-white/95 backdrop-blur-md md:hidden">
         <div className="grid grid-cols-6 px-1 py-1.5">
-          {navItems.map(({ to, labelZh, icon: Icon, badge }) => (
+          {navItems.filter((n) => n.showMobile).map(({ to, labelZh, icon: Icon, badge }) => (
             <NavLink
               key={to}
               to={to}

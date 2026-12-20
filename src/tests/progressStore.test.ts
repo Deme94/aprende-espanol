@@ -5,7 +5,9 @@ import {
   getDisplayStreak,
   importProgressJson,
   recordExamResult,
+  recordGameScore,
   recordLessonCompletion,
+  recordLessonRoundCompletion,
   recordMistake,
   resolveMistake,
   saveTutorSession,
@@ -137,5 +139,26 @@ describe('progressStore', () => {
     expect(imported.error).toBeNull();
     expect(imported.state?.examResults).toEqual({});
     expect(imported.state?.tutorSessions).toEqual({});
+  });
+
+  it('enforces >=80% first-try score for mastery crowns and stores game high scores', () => {
+    let state = createInitialProgress();
+
+    // Below 80% should NOT award crown
+    state = recordLessonRoundCompletion(state, 'a0-u1-l1', 1, 70, 20, 1000, '2026-12-20');
+    expect(state.completedLessons['a0-u1-l1'].masteryLevel).toBe(0);
+    expect(state.completedLessons['a0-u1-l1'].roundsCompleted).toEqual([]);
+
+    // >=80% awards crown 1, 2, 3
+    state = recordLessonRoundCompletion(state, 'a0-u1-l1', 1, 85, 35, 2000, '2026-12-20');
+    state = recordLessonRoundCompletion(state, 'a0-u1-l1', 2, 90, 45, 3000, '2026-12-20');
+    state = recordLessonRoundCompletion(state, 'a0-u1-l1', 3, 100, 45, 4000, '2026-12-20');
+    expect(state.completedLessons['a0-u1-l1'].masteryLevel).toBe(3);
+    expect(state.completedLessons['a0-u1-l1'].roundsCompleted).toEqual([1, 2, 3]);
+
+    // Game high scores keep highest
+    state = recordGameScore(state, 'match-A0', 180, 25, '2026-12-20');
+    state = recordGameScore(state, 'match-A0', 120, 15, '2026-12-20');
+    expect(state.gameHighScores?.['match-A0']).toBe(180);
   });
 });

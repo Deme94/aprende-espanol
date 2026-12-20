@@ -212,6 +212,8 @@ export interface LessonProgress {
   completedAt: number;
   bestScore: number;
   attempts: number;
+  roundsCompleted?: number[];
+  masteryLevel?: 0 | 1 | 2 | 3;
 }
 
 export interface MistakeEntry {
@@ -322,6 +324,7 @@ export interface UserSettings {
   preferredVoiceURI: string;
   dailyGoalXp: number;
   audioEngine?: 'native' | 'browser';
+  soundEffects?: boolean;
 }
 
 export interface ProgressState {
@@ -339,5 +342,6 @@ export interface ProgressState {
   starredVocabIds: string[];
   examResults: Partial<Record<CefrLevel, ExamAttemptRecord>>;
   tutorSessions: Record<string, TutorSessionRecord>;
+  gameHighScores?: Record<string, number>;
   settings: UserSettings;
 }

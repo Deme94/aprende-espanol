@@ -42,6 +42,7 @@ export { SPANISH_ALPHABET, MINIMAL_PAIR_SETS } from '../src/data/phonetics';
 export { ALL_VOCAB_BANK_ITEMS } from '../src/data/vocabBank';
 export { TUTOR_SESSIONS } from '../src/data/tutorSessions';
 export { VERB_BANK } from '../src/data/conjugations';
+export { ERROR_DETECTIVE_ITEMS } from '../src/data/errorDetective';
 `
 );
 
@@ -133,6 +134,11 @@ try {
     add(v.exampleEs, 'es-ES-ElviraNeural');
   }
   add('¡Hola! ¿Cómo estás? Vamos a aprender español.', 'es-ES-ElviraNeural');
+
+  // 7. Error detective corrected sentences
+  for (const item of mod.ERROR_DETECTIVE_ITEMS) {
+    add(item.correctedSentenceEs, 'es-ES-ElviraNeural');
+  }
 
   const manifestList = [];
   for (const { text, voice } of entries.values()) {

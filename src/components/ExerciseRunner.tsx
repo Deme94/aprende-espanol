@@ -8,6 +8,8 @@ import {
   Trophy,
   Headphones,
   Volume2,
+  Flame,
+  Star,
 } from 'lucide-react';
 import type { CefrLevel, Exercise } from '../types/curriculum';
 import { checkWrittenAnswer, deterministicShuffle } from '../utils/textMatch';
@@ -15,13 +17,18 @@ import { SpeakButton } from './SpeakButton';
 import { AccentBar } from './AccentBar';
 import { SpeakingWidget } from './SpeakingWidget';
 import { speakSpanish } from '../utils/speech';
+import { playComboChime, playCorrectChime, playFanfare, playWrongThud } from '../utils/sfx';
 import { useProgress } from '../context/ProgressContext';
 
 interface ExerciseRunnerProps {
   lessonId: string;
   level: CefrLevel;
   exercises: Exercise[];
-  onComplete: (score: number, correctCount: number, totalCount: number) => void;
+  roundLabel?: string;
+  requireMasteryScore?: number;
+  onComplete: (firstTryScore: number, correctCount: number, totalCount: number) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
   onNextLesson?: () => void;
 }
 
@@ -31,18 +38,32 @@ interface FeedbackState {
   explanationZh: string;
   explanationEs?: string;
   expected?: string;
+  queuedRetry?: boolean;
 }
+
+const MAX_RETRIES_PER_ITEM = 2;
 
 export function ExerciseRunner({
   lessonId,
   level,
   exercises,
+  roundLabel,
+  requireMasteryScore = 80,
   onComplete,
+  onNextRound,
+  nextRoundLabel,
   onNextLesson,
 }: ExerciseRunnerProps) {
   const { addMistake, state } = useProgress();
+  const sfxEnabled = state.settings.soundEffects !== false;
+
+  const [queue, setQueue] = useState<Exercise[]>(exercises);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [results, setResults] = useState<Record<string, boolean>>({});
+  const [firstAttemptResults, setFirstAttemptResults] = useState<Record<string, boolean>>({});
+  const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
+  const [clearedRetries, setClearedRetries] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [maxCombo, setMaxCombo] = useState(0);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -55,7 +76,30 @@ export function ExerciseRunner({
   const [matchedPairs, setMatchedPairs] = useState<number[]>([]);
   const [wrongPair, setWrongPair] = useState<[number, number] | null>(null);
 
-  const exercise = exercises[currentIndex];
+  const exercise = queue[currentIndex];
+  const isRetryItem = exercise ? (retryCounts[exercise.id] ?? 0) > 0 : false;
+  const originalTotal = exercises.length;
+
+  const resetKey = `${lessonId}::${roundLabel ?? ''}::${exercises[0]?.id ?? ''}`;
+
+  useEffect(() => {
+    setQueue(exercises);
+    setCurrentIndex(0);
+    setFirstAttemptResults({});
+    setRetryCounts({});
+    setClearedRetries(0);
+    setCombo(0);
+    setMaxCombo(0);
+    setFinished(false);
+    setFeedback(null);
+    setShowHint(false);
+    setSelectedOption(null);
+    setTypedAnswer('');
+    setSelectedWords([]);
+    setMatchLeft(null);
+    setMatchedPairs([]);
+    setWrongPair(null);
+  }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setFeedback(null);
@@ -66,31 +110,25 @@ export function ExerciseRunner({
     setMatchLeft(null);
     setMatchedPairs([]);
     setWrongPair(null);
-  }, [currentIndex, lessonId]);
-
-  useEffect(() => {
-    setCurrentIndex(0);
-    setResults({});
-    setFinished(false);
-  }, [lessonId]);
+  }, [currentIndex]);
 
   const shuffledWordIndices = useMemo(() => {
     if (!exercise || exercise.type !== 'word-order') return [];
     return deterministicShuffle(
       exercise.words.map((_, i) => i),
-      exercise.id
+      `${exercise.id}-${currentIndex}`
     );
-  }, [exercise]);
+  }, [exercise, currentIndex]);
 
   const shuffledRightIndices = useMemo(() => {
     if (!exercise || exercise.type !== 'matching') return [];
     return deterministicShuffle(
       exercise.pairs.map((_, i) => i),
-      `${exercise.id}-right`
+      `${exercise.id}-right-${currentIndex}`
     );
-  }, [exercise]);
+  }, [exercise, currentIndex]);
 
-  if (!exercise) return null;
+  if (!exercise && !finished) return null;
 
   const commitResult = (
     isCorrect: boolean,
@@ -100,37 +138,66 @@ export function ExerciseRunner({
     userAnswer = '',
     accentWarning = false
   ) => {
-    setFeedback({ isCorrect, accentWarning, explanationZh, explanationEs, expected });
-    setResults((prev) => ({ ...prev, [exercise.id]: isCorrect }));
-    if (!isCorrect && exercise.type !== 'speaking') {
-      const prompt =
-        exercise.type === 'multiple-choice'
-          ? exercise.promptZh
-          : exercise.type === 'listening-choice'
-            ? exercise.audioText
-            : exercise.type === 'fill-blank'
-              ? exercise.sentenceWithBlank
-              : exercise.type === 'word-order'
-                ? exercise.translationZh
-                : exercise.type === 'dictation'
-                  ? exercise.audioText
-                  : exercise.type === 'dialogue-complete'
-                    ? exercise.lineAEs
-                    : exercise.promptZh;
-      addMistake({
-        lessonId,
-        exerciseId: exercise.id,
-        level,
-        prompt,
-        userAnswer: userAnswer || '（未作答）',
-        expectedAnswer: expected || '',
-        explanationZh,
-      });
+    if (!exercise) return;
+    const isFirstTry = !(exercise.id in firstAttemptResults);
+
+    if (isFirstTry) {
+      setFirstAttemptResults((prev) => ({ ...prev, [exercise.id]: isCorrect }));
     }
+
+    let queuedRetry = false;
+    if (isCorrect) {
+      if (isRetryItem) setClearedRetries((c) => c + 1);
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      setMaxCombo((m) => Math.max(m, nextCombo));
+      if (nextCombo >= 3) {
+        playComboChime(nextCombo, sfxEnabled);
+      } else {
+        playCorrectChime(sfxEnabled);
+      }
+    } else {
+      setCombo(0);
+      playWrongThud(sfxEnabled);
+      const prevRetries = retryCounts[exercise.id] ?? 0;
+      if (exercise.type !== 'speaking' && prevRetries < MAX_RETRIES_PER_ITEM) {
+        setRetryCounts((prev) => ({ ...prev, [exercise.id]: prevRetries + 1 }));
+        setQueue((prev) => [...prev, exercise]);
+        queuedRetry = true;
+      }
+
+      if (exercise.type !== 'speaking') {
+        const prompt =
+          exercise.type === 'multiple-choice'
+            ? exercise.promptZh
+            : exercise.type === 'listening-choice'
+              ? exercise.audioText
+              : exercise.type === 'fill-blank'
+                ? exercise.sentenceWithBlank
+                : exercise.type === 'word-order'
+                  ? exercise.translationZh
+                  : exercise.type === 'dictation'
+                    ? exercise.audioText
+                    : exercise.type === 'dialogue-complete'
+                      ? exercise.lineAEs
+                      : exercise.promptZh;
+        addMistake({
+          lessonId,
+          exerciseId: exercise.id,
+          level,
+          prompt,
+          userAnswer: userAnswer || '（未作答）',
+          expectedAnswer: expected || '',
+          explanationZh,
+        });
+      }
+    }
+
+    setFeedback({ isCorrect, accentWarning, explanationZh, explanationEs, expected, queuedRetry });
   };
 
   const handleCheck = () => {
-    if (feedback) return;
+    if (!exercise || feedback) return;
 
     if (
       exercise.type === 'multiple-choice' ||
@@ -180,10 +247,11 @@ export function ExerciseRunner({
   };
 
   const handleMatchRight = (rightIdx: number) => {
-    if (exercise.type !== 'matching' || matchLeft === null || matchedPairs.includes(rightIdx)) {
+    if (!exercise || exercise.type !== 'matching' || matchLeft === null || matchedPairs.includes(rightIdx)) {
       return;
     }
     if (matchLeft === rightIdx) {
+      playCorrectChime(sfxEnabled);
       const next = [...matchedPairs, rightIdx];
       setMatchedPairs(next);
       setMatchLeft(null);
@@ -191,49 +259,85 @@ export function ExerciseRunner({
         commitResult(true, exercise.explanationZh);
       }
     } else {
+      playWrongThud(sfxEnabled);
+      setCombo(0);
       setWrongPair([matchLeft, rightIdx]);
-      setTimeout(() => setWrongPair(null), 500);
+      setTimeout(() => setWrongPair(null), 450);
       setMatchLeft(null);
     }
   };
 
   const handleNext = () => {
-    if (currentIndex + 1 < exercises.length) {
+    if (currentIndex + 1 < queue.length) {
       setCurrentIndex((i) => i + 1);
     } else {
-      const correctCount = Object.values(results).filter(Boolean).length;
-      const score = Math.round((correctCount / exercises.length) * 100);
+      const correctCount = Object.values(firstAttemptResults).filter(Boolean).length;
+      const score = originalTotal > 0 ? Math.round((correctCount / originalTotal) * 100) : 100;
       setFinished(true);
-      onComplete(score, correctCount, exercises.length);
+      playFanfare(sfxEnabled);
+      onComplete(score, correctCount, originalTotal);
     }
   };
 
   const handleRestart = () => {
+    setQueue(exercises);
     setCurrentIndex(0);
-    setResults({});
+    setFirstAttemptResults({});
+    setRetryCounts({});
+    setClearedRetries(0);
+    setCombo(0);
+    setMaxCombo(0);
     setFinished(false);
   };
 
   if (finished) {
-    const correctCount = Object.values(results).filter(Boolean).length;
-    const score = Math.round((correctCount / exercises.length) * 100);
+    const correctCount = Object.values(firstAttemptResults).filter(Boolean).length;
+    const score = originalTotal > 0 ? Math.round((correctCount / originalTotal) * 100) : 100;
+    const mastered = score >= requireMasteryScore;
     return (
       <div className="rounded-3xl border border-[#E8E1D5] bg-white p-8 text-center shadow-sm animate-fade-in">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FDF5E6] text-[#C9821E]">
+        <div
+          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl ${
+            mastered ? 'bg-[#FDF5E6] text-[#C9821E]' : 'bg-[#FCECE9] text-[#D94E3B]'
+          }`}
+        >
           <Trophy size={34} />
         </div>
         <h3 className="mt-4 text-2xl font-extrabold text-[#1E242B]">
-          {score >= 80 ? '¡Excelente trabajo! 太棒了！' : '¡Buen esfuerzo! 继续加油！'}
+          {mastered
+            ? '¡Ronda dominada! 完美通关！'
+            : '错题已全部订正，再练一次冲皇冠！'}
         </h3>
         <p className="mt-2 text-sm text-[#5B6470]">
-          本课综合练习得分：<span className="font-bold text-[#1E242B]">{score}%</span>（答对{' '}
-          {correctCount}/{exercises.length} 题）
+          {roundLabel ? `${roundLabel} · ` : ''}首次作答正确率：
+          <span className={`font-extrabold ${mastered ? 'text-[#2E7D5B]' : 'text-[#D94E3B]'}`}>
+            {score}%
+          </span>
+          （一次答对 {correctCount}/{originalTotal} 题）
         </p>
-        <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-[#E7F4EE] px-4 py-1.5 text-sm font-bold text-[#2E7D5B]">
-          <span>+{score >= 80 ? 40 : score >= 50 ? 25 : 15} XP</span>
-          <span>·</span>
-          <span>本课词汇已自动加入 SRS 复习库</span>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+          {mastered ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-4 py-1.5 text-[#2E7D5B]">
+              <Star size={14} className="fill-[#E09F3E] text-[#E09F3E]" /> 已点亮本轮掌握皇冠
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF5E6] px-4 py-1.5 text-[#9C6615]">
+              需一次答对 ≥{requireMasteryScore}% 才可点亮皇冠
+            </span>
+          )}
+          {clearedRetries > 0 && (
+            <span className="rounded-full bg-[#FCECE9] px-3 py-1.5 text-[#B83B2A]">
+              🔄 攻克错题 {clearedRetries} 次
+            </span>
+          )}
+          {maxCombo >= 3 && (
+            <span className="rounded-full bg-[#FDF5E6] px-3 py-1.5 text-[#9C6615]">
+              🔥 最高连对 {maxCombo} 题
+            </span>
+          )}
         </div>
+
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
@@ -241,9 +345,19 @@ export function ExerciseRunner({
             className="inline-flex h-11 items-center gap-2 rounded-full border border-[#E8E1D5] bg-white px-5 text-sm font-semibold text-[#1E242B] hover:bg-[#F3EEE5] cursor-pointer"
           >
             <RotateCcw size={16} />
-            <span>再练一遍</span>
+            <span>{mastered ? '再巩固一遍' : '重刷冲刺 ≥80%'}</span>
           </button>
-          {onNextLesson && (
+          {onNextRound && (
+            <button
+              type="button"
+              onClick={onNextRound}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#B83B2A] cursor-pointer"
+            >
+              <span>{nextRoundLabel ?? '进入下一轮'}</span>
+              <ArrowRight size={16} />
+            </button>
+          )}
+          {!onNextRound && onNextLesson && (
             <button
               type="button"
               onClick={onNextLesson}
@@ -270,9 +384,9 @@ export function ExerciseRunner({
   };
 
   const canCheck =
-    (exercise.type === 'multiple-choice' ||
-      exercise.type === 'listening-choice' ||
-      exercise.type === 'dialogue-complete')
+    exercise.type === 'multiple-choice' ||
+    exercise.type === 'listening-choice' ||
+    exercise.type === 'dialogue-complete'
       ? selectedOption !== null
       : exercise.type === 'fill-blank' || exercise.type === 'dictation'
         ? typedAnswer.trim().length > 0
@@ -280,21 +394,50 @@ export function ExerciseRunner({
           ? selectedWords.length === exercise.words.length
           : false;
 
+  const isManyOptions =
+    (exercise.type === 'multiple-choice' || exercise.type === 'listening-choice') &&
+    exercise.options.length > 4;
+
+  const progressPct = Math.round(((currentIndex + (feedback ? 1 : 0)) / queue.length) * 100);
+
   return (
-    <div className="space-y-5 animate-fade-in">
-      <div className="flex items-center justify-between gap-3">
-        <span className="rounded-full bg-[#F3EEE5] px-3 py-1 text-xs font-bold text-[#5B6470]">
-          {typeLabel[exercise.type]}
-        </span>
-        <span className="text-xs font-bold text-[#5B6470]">
-          {currentIndex + 1} / {exercises.length}
-        </span>
+    <div className="space-y-4 animate-fade-in">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {roundLabel && (
+            <span className="rounded-full bg-[#1E242B] px-3 py-1 text-[11px] font-bold text-white">
+              {roundLabel}
+            </span>
+          )}
+          <span className="rounded-full bg-[#F3EEE5] px-3 py-1 text-xs font-bold text-[#5B6470]">
+            {typeLabel[exercise.type]}
+          </span>
+          {isRetryItem && (
+            <span className="rounded-full bg-[#FCECE9] px-3 py-1 text-xs font-extrabold text-[#B83B2A] animate-fade-in">
+              🔄 错题重练 · Repaso de error
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {combo >= 2 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF5E6] px-2.5 py-1 text-xs font-extrabold text-[#9C6615] border border-[#F2E0BC] animate-fade-in">
+              <Flame size={13} className="text-[#E09F3E]" />
+              <span>{combo} 连对</span>
+            </span>
+          )}
+          <span className="text-xs font-bold text-[#5B6470]">
+            {currentIndex + 1} / {queue.length}
+          </span>
+        </div>
       </div>
 
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE2D6]">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAE2D6]">
         <div
-          className="h-full rounded-full bg-[#D94E3B] transition-all duration-300"
-          style={{ width: `${((currentIndex + (feedback ? 1 : 0)) / exercises.length) * 100}%` }}
+          className={`h-full rounded-full transition-all duration-300 ${
+            isRetryItem ? 'bg-[#E09F3E]' : 'bg-[#D94E3B]'
+          }`}
+          style={{ width: `${progressPct}%` }}
         />
       </div>
 
@@ -308,18 +451,22 @@ export function ExerciseRunner({
               </div>
               {exercise.audioText && <SpeakButton text={exercise.audioText} showSlow />}
             </div>
-            <div className="grid gap-2.5">
+            <div
+              className={`grid gap-2.5 ${
+                isManyOptions ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1'
+              }`}
+            >
               {exercise.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
                 const showCorrect = feedback && idx === exercise.correctIndex;
                 const showWrong = feedback && isSelected && !feedback.isCorrect;
                 return (
                   <button
-                    key={opt}
+                    key={`${opt}-${idx}`}
                     type="button"
                     disabled={Boolean(feedback)}
                     onClick={() => setSelectedOption(idx)}
-                    className={`flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left text-sm font-semibold transition cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3.5 text-left text-sm font-semibold transition cursor-pointer ${
                       showCorrect
                         ? 'border-[#2E7D5B] bg-[#E7F4EE] text-[#1E4D38]'
                         : showWrong
@@ -354,14 +501,18 @@ export function ExerciseRunner({
                 label="播放音频"
               />
             </div>
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div
+              className={`grid gap-2.5 ${
+                isManyOptions ? 'grid-cols-2 sm:grid-cols-3' : 'sm:grid-cols-2'
+              }`}
+            >
               {exercise.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
                 const showCorrect = feedback && idx === exercise.correctIndex;
                 const showWrong = feedback && isSelected && !feedback.isCorrect;
                 return (
                   <button
-                    key={opt}
+                    key={`${opt}-${idx}`}
                     type="button"
                     disabled={Boolean(feedback)}
                     onClick={() => setSelectedOption(idx)}
@@ -410,7 +561,7 @@ export function ExerciseRunner({
                 const showWrong = feedback && isSelected && !feedback.isCorrect;
                 return (
                   <button
-                    key={opt}
+                    key={`${opt}-${idx}`}
                     type="button"
                     disabled={Boolean(feedback)}
                     onClick={() => setSelectedOption(idx)}
@@ -477,7 +628,7 @@ export function ExerciseRunner({
               disabled={Boolean(feedback)}
               onChange={(e) => setTypedAnswer(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && canCheck && !feedback && handleCheck()}
-              placeholder="在此输入西班牙语答案…"
+              placeholder={exercise.wordBank ? '点击上方词块或手动输入…' : '独立拼写西班牙语答案…'}
               className="w-full rounded-xl border border-[#E8E1D5] bg-[#FAF8F4] px-4 py-3 text-base font-medium text-[#1E242B] outline-none focus:border-[#D94E3B] focus:bg-white"
             />
             <AccentBar onInsert={(ch) => !feedback && setTypedAnswer((t) => t + ch)} />
@@ -596,6 +747,7 @@ export function ExerciseRunner({
                           const clean = pair.left.replace(/（.*?）/g, '');
                           speakSpanish(clean, {
                             rate: state.settings.speechRate,
+                            engine: state.settings.audioEngine ?? 'native',
                             voiceURI: state.settings.preferredVoiceURI || undefined,
                           });
                         }
@@ -650,12 +802,7 @@ export function ExerciseRunner({
             targetZh={exercise.targetZh}
             phoneticTipZh={exercise.phoneticTipZh}
             onResult={(passed) => {
-              commitResult(
-                passed,
-                exercise.explanationZh,
-                undefined,
-                exercise.targetEs
-              );
+              commitResult(passed, exercise.explanationZh, undefined, exercise.targetEs);
             }}
           />
         )}
@@ -684,10 +831,12 @@ export function ExerciseRunner({
                     ? feedback.accentWarning
                       ? '答对了！（小提醒：注意重音符号哦）'
                       : '¡Correcto! 回答正确！'
-                    : '差一点，我们看看解析：'}
+                    : feedback.queuedRetry
+                      ? '答错了——已加入本轮队尾，稍后重做直到掌握！'
+                      : '差一点，记住这个知识点：'}
                 </p>
                 {feedback.expected && (!feedback.isCorrect || feedback.accentWarning) && (
-                  <p className="text-xs text-[#1E242B] flex items-center gap-2">
+                  <p className="text-xs text-[#1E242B] flex flex-wrap items-center gap-2">
                     <span>
                       标准答案：<strong className="font-bold">{feedback.expected}</strong>
                     </span>
@@ -720,7 +869,7 @@ export function ExerciseRunner({
               onClick={handleNext}
               className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E242B] px-7 text-sm font-semibold text-white shadow-sm transition hover:bg-[#323A44] cursor-pointer"
             >
-              <span>{currentIndex + 1 < exercises.length ? '下一题 / Siguiente' : '完成练习'}</span>
+              <span>{currentIndex + 1 < queue.length ? '下一题 / Siguiente' : '完成本轮结算'}</span>
               <ArrowRight size={16} />
             </button>
           )}

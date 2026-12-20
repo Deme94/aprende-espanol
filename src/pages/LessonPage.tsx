@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
   GraduationCap,
   MessageSquare,
-  ClipboardCheck,
   Mic,
   Star,
   Play,
@@ -17,6 +16,7 @@ import {
   Sparkles,
   Users,
   ArrowRight,
+  Zap,
 } from 'lucide-react';
 import { getCourseForLesson, getLessonById, getNextLesson } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -24,15 +24,18 @@ import { SpeakButton } from '../components/SpeakButton';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { SpeakingWidget } from '../components/SpeakingWidget';
 import { speakSpanish, stopSpeaking } from '../utils/speech';
+import { buildLessonRound } from '../utils/exerciseGenerator';
 
-type LessonTab = 'vocab' | 'grammar' | 'dialogue' | 'exercises' | 'speaking';
+type LessonTab = 'exercises' | 'vocab' | 'grammar' | 'dialogue' | 'speaking';
 
 export function LessonPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
-  const { state, completeLesson, toggleStar, seedLessonVocab } = useProgress();
+  const { state, completeLessonRound, toggleStar, seedLessonVocab } = useProgress();
 
-  const [tab, setTab] = useState<LessonTab>('vocab');
+  const [tab, setTab] = useState<LessonTab>('exercises');
+  const [activeRound, setActiveRound] = useState<1 | 2 | 3>(1);
+  const [roundSeed, setRoundSeed] = useState(0);
   const [showZhSubtitles, setShowZhSubtitles] = useState(true);
   const [playingLineIdx, setPlayingLineIdx] = useState<number | null>(null);
 
@@ -41,7 +44,9 @@ export function LessonPage() {
   const nextLesson = lessonId ? getNextLesson(lessonId) : undefined;
 
   useEffect(() => {
-    setTab('vocab');
+    setTab('exercises');
+    setActiveRound(1);
+    setRoundSeed(0);
     setPlayingLineIdx(null);
     stopSpeaking();
     if (lesson) {
@@ -49,6 +54,11 @@ export function LessonPage() {
     }
     return () => stopSpeaking();
   }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const roundExercises = useMemo(() => {
+    if (!lesson) return [];
+    return buildLessonRound(lesson, activeRound, String(roundSeed));
+  }, [lesson, activeRound, roundSeed]);
 
   if (!lesson || !course) {
     return (
@@ -96,11 +106,21 @@ export function LessonPage() {
   };
 
   const tabs: { id: LessonTab; labelEs: string; labelZh: string; icon: typeof BookOpen }[] = [
-    { id: 'vocab', labelEs: 'Vocabulario', labelZh: '词汇', icon: BookOpen },
-    { id: 'grammar', labelEs: 'Gramática', labelZh: '语法', icon: GraduationCap },
+    { id: 'exercises', labelEs: 'Entrenar', labelZh: '闯关练习', icon: Zap },
+    { id: 'vocab', labelEs: 'Vocabulario', labelZh: '词汇卡', icon: BookOpen },
+    { id: 'grammar', labelEs: 'Gramática', labelZh: '语法表', icon: GraduationCap },
     { id: 'dialogue', labelEs: 'Diálogo', labelZh: '对话', icon: MessageSquare },
-    { id: 'exercises', labelEs: 'Ejercicios', labelZh: '练习', icon: ClipboardCheck },
     { id: 'speaking', labelEs: 'Hablar', labelZh: '口语', icon: Mic },
+  ];
+
+  const roundsCompleted = lessonProg?.roundsCompleted ?? [];
+  const masteryLevel =
+    lessonProg?.masteryLevel ?? (lessonProg && lessonProg.bestScore >= 80 ? 1 : 0);
+
+  const roundMeta: { id: 1 | 2 | 3; title: string; sub: string }[] = [
+    { id: 1, title: '第 1 轮 · 词汇与听辨', sub: '6选1 / 听音 / 配对 / 语境填空' },
+    { id: 2, title: '第 2 轮 · 语法与造句', sub: '核心语法 / 连词成句 / 情景对话' },
+    { id: 3, title: '第 3 轮 · 综合 + 螺旋复习', sub: '听写 / 独立填空 / 口语 + 旧课回炉' },
   ];
 
   const shadowingPhrases = [
@@ -134,12 +154,18 @@ export function LessonPage() {
           >
             {course.level} · {course.titleZh}
           </span>
-          {lessonProg && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-3 py-1 text-xs font-bold text-[#2E7D5B]">
-              <CheckCircle2 size={13} />
-              <span>已完成 ({lessonProg.bestScore}%)</span>
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF5E6] px-3 py-1 text-xs font-bold text-[#9C6615] border border-[#F2E0BC]">
+            {[1, 2, 3].map((n) => (
+              <Star
+                key={n}
+                size={13}
+                className={
+                  n <= masteryLevel ? 'fill-[#E09F3E] text-[#E09F3E]' : 'text-[#D6CCBA]'
+                }
+              />
+            ))}
+            <span className="ml-1">{masteryLevel}/3 掌握</span>
+          </span>
         </div>
       </div>
 
@@ -464,14 +490,73 @@ export function LessonPage() {
       )}
 
       {tab === 'exercises' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* 3-Round Mastery Selector */}
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {roundMeta.map((rm) => {
+              const selected = activeRound === rm.id;
+              const done = roundsCompleted.includes(rm.id);
+              return (
+                <button
+                  key={rm.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveRound(rm.id);
+                    setRoundSeed((s) => s + 1);
+                  }}
+                  className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                    selected
+                      ? 'border-[#D94E3B] bg-[#FFF8F6] ring-1 ring-[#D94E3B]'
+                      : done
+                        ? 'border-[#C6E4D4] bg-[#F5FBF8]'
+                        : 'border-[#E8E1D5] bg-white hover:border-[#D94E3B]/40'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[#1E242B]">{rm.title}</span>
+                    {done ? (
+                      <Star size={15} className="fill-[#E09F3E] text-[#E09F3E] shrink-0" />
+                    ) : (
+                      <Star size={15} className="text-[#D6CCBA] shrink-0" />
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#5B6470]">{rm.sub}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6470]">
+            <span>
+              本轮共 <strong>{roundExercises.length}</strong> 题，答错自动排到队尾重练；一次答对 ≥80% 点亮皇冠 ⭐
+            </span>
+            <button
+              type="button"
+              onClick={() => setTab('vocab')}
+              className="font-bold text-[#D94E3B] hover:underline cursor-pointer"
+            >
+              先看本课词汇/语法小抄 →
+            </button>
+          </div>
+
           <ExerciseRunner
-            lessonId={lesson.id}
+            lessonId={`${lesson.id}-r${activeRound}`}
             level={lesson.level}
-            exercises={lesson.exercises}
-            onComplete={(score) => {
-              completeLesson(lesson.id, score, lesson.vocab, lesson.level);
+            exercises={roundExercises}
+            roundLabel={`Ronda ${activeRound}/3`}
+            requireMasteryScore={80}
+            onComplete={(firstTryScore) => {
+              completeLessonRound(lesson.id, activeRound, firstTryScore, lesson.vocab, lesson.level);
             }}
+            onNextRound={
+              activeRound < 3
+                ? () => {
+                    setActiveRound((activeRound + 1) as 1 | 2 | 3);
+                    setRoundSeed((s) => s + 1);
+                  }
+                : undefined
+            }
+            nextRoundLabel={activeRound < 3 ? `进入第 ${activeRound + 1} 轮闯关` : undefined}
             onNextLesson={
               nextLesson ? () => navigate(`/lesson/${nextLesson.id}`) : undefined
             }

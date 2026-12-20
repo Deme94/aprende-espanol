@@ -17,7 +17,9 @@ import {
   importProgressJson,
   loadProgress,
   recordExamResult,
+  recordGameScore,
   recordLessonCompletion,
+  recordLessonRoundCompletion,
   recordMistake,
   resolveMistake,
   saveProgress,
@@ -34,6 +36,14 @@ interface ProgressContextValue {
   displayStreak: number;
   dueCardsCount: number;
   completeLesson: (lessonId: string, score: number, vocab: VocabItem[], level: CefrLevel) => number;
+  completeLessonRound: (
+    lessonId: string,
+    round: 1 | 2 | 3,
+    firstTryScore: number,
+    vocab: VocabItem[],
+    level: CefrLevel
+  ) => number;
+  submitGameScore: (gameId: string, score: number, xpReward?: number) => void;
   awardXp: (amount: number) => void;
   seedLessonVocab: (vocab: VocabItem[], lessonId: string, level: CefrLevel) => void;
   reviewCard: (cardId: string, quality: SrsQuality) => void;
@@ -76,6 +86,29 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const completeLessonRound = useCallback(
+    (
+      lessonId: string,
+      round: 1 | 2 | 3,
+      firstTryScore: number,
+      vocab: VocabItem[],
+      level: CefrLevel
+    ) => {
+      const xpReward =
+        firstTryScore >= 90 ? 45 : firstTryScore >= 80 ? 35 : firstTryScore >= 50 ? 20 : 12;
+      setState((prev) => {
+        const withRound = recordLessonRoundCompletion(prev, lessonId, round, firstTryScore, xpReward);
+        return upsertSrsCardsFromLesson(withRound, vocab, lessonId, level);
+      });
+      return xpReward;
+    },
+    []
+  );
+
+  const submitGameScore = useCallback((gameId: string, score: number, xpReward = 20) => {
+    setState((prev) => recordGameScore(prev, gameId, score, xpReward));
+  }, []);
 
   const awardXp = useCallback((amount: number) => {
     setState((prev) => addXp(prev, amount));
@@ -158,6 +191,8 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       displayStreak,
       dueCardsCount,
       completeLesson,
+      completeLessonRound,
+      submitGameScore,
       awardXp,
       seedLessonVocab,
       reviewCard,
@@ -177,6 +212,8 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       displayStreak,
       dueCardsCount,
       completeLesson,
+      completeLessonRound,
+      submitGameScore,
       awardXp,
       seedLessonVocab,
       reviewCard,

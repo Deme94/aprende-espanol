@@ -10,6 +10,8 @@ import { ProgressPage } from './pages/ProgressPage';
 import { TutorPage } from './pages/TutorPage';
 import { ExamPage } from './pages/ExamPage';
 import { VocabBankPage } from './pages/VocabBankPage';
+import { GamesPage } from './pages/GamesPage';
+import { PracticePage } from './pages/PracticePage';
 
 export function App() {
   return (
@@ -23,6 +25,8 @@ export function App() {
             <Route path="/tutor/:unitId" element={<TutorPage />} />
             <Route path="/exam/:level" element={<ExamPage />} />
             <Route path="/vocab" element={<VocabBankPage />} />
+            <Route path="/games" element={<GamesPage />} />
+            <Route path="/practice/:level" element={<PracticePage />} />
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/phonetics" element={<PhoneticsPage />} />
             <Route path="/conjugation" element={<ConjugationPage />} />

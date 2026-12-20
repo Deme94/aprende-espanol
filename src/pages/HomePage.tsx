@@ -13,6 +13,9 @@ import {
   Users,
   Award,
   BookMarked,
+  Gamepad2,
+  Star,
+  Zap,
 } from 'lucide-react';
 import { ALL_LESSONS, COURSES } from '../data/curriculum';
 import { useProgress } from '../context/ProgressContext';
@@ -56,6 +59,13 @@ export function HomePage() {
               >
                 <span>{completedCount === 0 ? '开始第一课' : '继续学习'}: {nextLesson.titleZh}</span>
                 <ArrowRight size={17} />
+              </Link>
+              <Link
+                to="/games"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[#F2E0BC] bg-[#FDF5E6] px-5 text-sm font-bold text-[#7D5310] transition hover:border-[#C9821E]"
+              >
+                <Gamepad2 size={17} className="text-[#C9821E]" />
+                <span>闯关游戏</span>
               </Link>
               <Link
                 to="/vocab"
@@ -246,9 +256,22 @@ export function HomePage() {
                               </span>
                             )}
                             {prog && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-2 py-0.5 text-[10px] font-bold text-[#2E7D5B]">
-                                <CheckCircle2 size={11} />
-                                <span>最高 {prog.bestScore}%</span>
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FDF5E6] px-2 py-0.5 text-[10px] font-bold text-[#9C6615] border border-[#F2E0BC]">
+                                {[1, 2, 3].map((n) => {
+                                  const m = prog.masteryLevel ?? (prog.bestScore >= 80 ? 1 : 0);
+                                  return (
+                                    <Star
+                                      key={n}
+                                      size={10}
+                                      className={
+                                        n <= m
+                                          ? 'fill-[#E09F3E] text-[#E09F3E]'
+                                          : 'text-[#D6CCBA]'
+                                      }
+                                    />
+                                  );
+                                })}
+                                <span className="ml-1">{prog.bestScore}%</span>
                               </span>
                             )}
                           </div>
@@ -264,7 +287,7 @@ export function HomePage() {
                               <Clock size={12} /> {lesson.estimatedMinutes} 分钟
                             </span>
                             <span>{lesson.vocab.length} 个词</span>
-                            <span>{lesson.exercises.length} 道练习</span>
+                            <span>3 轮闯关 (30+ 题)</span>
                           </div>
                         </div>
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#5B6470] border border-[#E8E1D5] transition group-hover:border-[#D94E3B] group-hover:bg-[#D94E3B] group-hover:text-white">
@@ -349,15 +372,24 @@ export function HomePage() {
                     </span>
                   </div>
                 </div>
-                <Link
-                  to={`/exam/${activeCourse.level}`}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E242B] px-6 text-xs font-bold text-white shadow-xs transition hover:bg-[#D94E3B]"
-                >
-                  <Award size={15} />
-                  <span>
-                    {examRec?.passed ? `重考 ${activeCourse.level} 认证` : `参加 ${activeCourse.level} 模拟考试`}
-                  </span>
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/practice/${activeCourse.level}`}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#D94E3B] px-5 text-xs font-bold text-white shadow-xs transition hover:bg-[#B83B2A]"
+                  >
+                    <Zap size={15} />
+                    <span>{activeCourse.level} 随机 15 题强化</span>
+                  </Link>
+                  <Link
+                    to={`/exam/${activeCourse.level}`}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E242B] px-5 text-xs font-bold text-white shadow-xs transition hover:bg-[#323A44]"
+                  >
+                    <Award size={15} />
+                    <span>
+                      {examRec?.passed ? `重考 ${activeCourse.level} 认证` : `参加 ${activeCourse.level} 模拟考试`}
+                    </span>
+                  </Link>
+                </div>
               </div>
             );
           })()}
